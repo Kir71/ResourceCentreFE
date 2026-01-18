@@ -12,16 +12,20 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }>) {
   const menuSidebarActive = useMenuStore((state) => state.menuSidebarActive);
-  // // console.log('test', menuSidebarActive);
+
   return (
-    <div className="flex bg-[#F1F1F5]" style={{ height: '100%' }}>
+    <div className="flex bg-[#F1F1F5] min-h-screen">
       {/*LEFT SIDEBAR*/}
       <div
         className={`transition-all duration-300 ease-in-out ${
-          menuSidebarActive ? '!w-[0%]' : 'w-[14%]'
+          menuSidebarActive ? 'w-0' : 'w-[14%]'
         }`}
       >
-        <div className="w-[14%] fixed z-0">
+        <div
+          className={`w-[14%] fixed z-0 h-full transition-transform duration-300 ease-in-out ${
+            menuSidebarActive ? '-translate-x-full' : 'translate-x-0'
+          }`}
+        >
           <div className="pb-0 py-9 px-5">
             <div className="flex justify-between relative">
               <Link
@@ -37,11 +41,11 @@ export default function DashboardLayout({
       </div>
       {/*RIGHT CONTAINER*/}
       <div
-        className={`w-[86%] z-1 overflow-auto transition-all duration-300 ease-in-out ${
-          menuSidebarActive ? '!w-[100%]' : 'w-[86%]'
+        className={`z-10 overflow-auto transition-all duration-300 ease-in-out ${
+          menuSidebarActive ? 'w-full' : 'w-[86%]'
         }`}
       >
-        <div className="bg-white rounded-md m-4">
+        <div className="bg-white rounded-md m-4 min-h-[calc(100vh-2rem)]">
           <Navbar />
           {children}
         </div>

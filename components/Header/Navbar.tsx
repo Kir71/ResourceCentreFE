@@ -176,11 +176,11 @@ const Navbar = () => {
         </div>
         {/* Notification Icon, Quick Link and User */}
         <div className="flex items-center gap-6 justify-end w-full">
-          <div className="bg-white rounded-full w-7 h-7 flex items-center justify-center cursor-pointer">
+          {/* <div className="bg-white rounded-full w-7 h-7 flex items-center justify-center cursor-pointer">
             <Button variant="outline">
               <Bell size={20} />
             </Button>
-          </div>
+          </div> */}
 
           <DropdownMenu>
             <DropdownMenuTrigger className="flex items-center focus:outline-none rounded-full mr-2">

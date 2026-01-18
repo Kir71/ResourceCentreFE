@@ -45,7 +45,7 @@ export default function AuthContent() {
           app: 'RC',
         });
 
-        console.log("response", response.data)
+        //console.log("response", response.data)
 
         if (!response.data) {
           setError('Failed to get session token');
