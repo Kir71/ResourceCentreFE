@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { startOfYear, endOfYear, format } from 'date-fns';
-import { useUtilsStore } from '@/store/global/utils'; // Import useUtilsStore
+import { useUtilsStore } from '@/store/global/utils';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import Image from 'next/image';
@@ -34,11 +34,8 @@ import {
 } from 'lucide-react';
 import useAuthStore from '@/store/global/user';
 import { useRouter } from 'next/navigation';
-// import DataTableView from '@/components/DataTable/TableCases/DataTableView';
-// import PeopleList from '@/components/Dashboard/PeopleList';
-// import { Badge } from '@/components/ui/badge';
-// import { useDashboardStore } from '@/store/global/Dashboard';
 import { useRoleAuth } from '@/hooks/useRoleAuth';
+import BuildingCostGuideline from '@/components/Dashboard/BuildingCostGuideline';
 
 const DashboardPage = () => {
   const router = useRouter();
@@ -91,8 +88,9 @@ const DashboardPage = () => {
   }
 
   return (
-    <div className="p-4">
-      <div className="py-4 text-center">
+    <div className="p-4 max-w-7xl mx-auto">
+      {/* Welcome Header */}
+      <div className="py-4 text-center mb-6">
         <h1 className="font-bold text-2xl uppercase">
           {getUserProfileInfo?.[0]?.username &&
             `Welcome Back, ${getUserProfileInfo[0].username}`}
@@ -105,7 +103,10 @@ const DashboardPage = () => {
           </span>
         </h1>
       </div>
-    </div >
+
+      {/* Building Cost Guideline Section */}
+      <BuildingCostGuideline />
+    </div>
   );
 };
 
