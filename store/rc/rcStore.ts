@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+const API_BASE_URL = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3001';
 
 // Types
 export interface BuildingCostRow {
