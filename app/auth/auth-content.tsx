@@ -34,8 +34,7 @@ export default function AuthContent() {
 
         if (!sessionId) {
           setError('No session ID provided');
-          window.location.href =
-            process.env.NEXT_PUBLIC_SIGNOUT_URL || '/login';
+          //window.location.href = process.env.NEXT_PUBLIC_SIGNOUT_URL || '/login';
           return;
         }
 
@@ -50,8 +49,7 @@ export default function AuthContent() {
         if (!response.data) {
           setError('Failed to get session token');
           setIsLoading(false);
-          window.location.href =
-            process.env.NEXT_PUBLIC_SIGNOUT_URL || '/login';
+          //window.location.href = process.env.NEXT_PUBLIC_SIGNOUT_URL || '/login';
           return;
         }
 
@@ -61,7 +59,7 @@ export default function AuthContent() {
         if (!token) {
           setError('No token received from server');
           setIsLoading(false);
-          window.location.href = process.env.NEXT_PUBLIC_SIGNOUT_URL || '/login';
+          //window.location.href = process.env.NEXT_PUBLIC_SIGNOUT_URL || '/login';
           return;
         }
 
@@ -98,7 +96,7 @@ export default function AuthContent() {
         console.error('Authentication error:', err);
         setError('Authentication failed');
         setIsLoading(false);
-        window.location.href = process.env.NEXT_PUBLIC_SIGNOUT_URL || '/login';
+        //window.location.href = process.env.NEXT_PUBLIC_SIGNOUT_URL || '/login';
       }
     };
 
