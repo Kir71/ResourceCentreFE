@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Table,
@@ -28,14 +28,13 @@ const formatPercentage = (value: number | null | undefined) =>
 export default function BuildingCostPage() {
   const {
     buildingCosts,
-    buildingCostPagination,
     buildingCostLoading,
     buildingCostError,
     fetchBuildingCosts,
-    searchBuildingCosts,
   } = useRcStore();
 
   const [currentFilters, setCurrentFilters] = useState<Record<string, any>>({});
+  const [currentPage, setCurrentPage] = useState(1);
   const [currentLimit, setCurrentLimit] = useState(50);
 
   const filterConfig: FilterConfig = {
@@ -48,35 +47,102 @@ export default function BuildingCostPage() {
     showMaxCost: true,
   };
 
+  // Fetch all data once on mount
   useEffect(() => {
-    fetchBuildingCosts(1, currentLimit);
-  }, [fetchBuildingCosts, currentLimit]);
+    // Fetch with a large limit to get all data, or modify backend to return all
+    fetchBuildingCosts(1, 10000);
+  }, [fetchBuildingCosts]);
+
+  // Filter data on the frontend
+  const filteredData = useMemo(() => {
+    if (!buildingCosts || buildingCosts.length === 0) return [];
+
+    return buildingCosts.filter((row) => {
+      // State filter
+      if (currentFilters.state && row.state_name !== currentFilters.state) {
+        return false;
+      }
+
+      // District filter
+      if (currentFilters.district && row.district_name !== currentFilters.district) {
+        return false;
+      }
+
+      // Year filter
+      if (currentFilters.year && row.year !== Number(currentFilters.year)) {
+        return false;
+      }
+
+      // Building type filter (partial match, case-insensitive)
+      if (currentFilters.buildingType) {
+        const buildingType = row.building_type?.toLowerCase() || '';
+        const filterValue = currentFilters.buildingType.toLowerCase();
+        if (!buildingType.includes(filterValue)) {
+          return false;
+        }
+      }
+
+      // Category filter
+      if (currentFilters.category && row.category !== currentFilters.category) {
+        return false;
+      }
+
+      // Min cost filter (RM/m²)
+      if (currentFilters.minCost != null && currentFilters.minCost !== '') {
+        const minCost = Number(currentFilters.minCost);
+        if (row.analysis_rm_per_sqm == null || row.analysis_rm_per_sqm < minCost) {
+          return false;
+        }
+      }
+
+      // Max cost filter (RM/m²)
+      if (currentFilters.maxCost != null && currentFilters.maxCost !== '') {
+        const maxCost = Number(currentFilters.maxCost);
+        if (row.analysis_rm_per_sqm == null || row.analysis_rm_per_sqm > maxCost) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }, [buildingCosts, currentFilters]);
+
+  // Paginate filtered data
+  const paginatedData = useMemo(() => {
+    const startIndex = (currentPage - 1) * currentLimit;
+    const endIndex = startIndex + currentLimit;
+    return filteredData.slice(startIndex, endIndex);
+  }, [filteredData, currentPage, currentLimit]);
+
+  // Calculate pagination info
+  const pagination = useMemo(() => {
+    const totalItems = filteredData.length;
+    const totalPages = Math.ceil(totalItems / currentLimit);
+    return {
+      page: currentPage,
+      limit: currentLimit,
+      total: totalItems,
+      totalPages,
+    };
+  }, [filteredData.length, currentPage, currentLimit]);
 
   const handleSearch = (filters: Record<string, any>) => {
     setCurrentFilters(filters);
-    searchBuildingCosts({ ...filters, page: 1, limit: currentLimit });
+    setCurrentPage(1); // Reset to first page when filters change
   };
 
   const handleReset = () => {
     setCurrentFilters({});
-    fetchBuildingCosts(1, currentLimit);
+    setCurrentPage(1);
   };
 
   const handlePageChange = (page: number) => {
-    if (Object.keys(currentFilters).length > 0) {
-      searchBuildingCosts({ ...currentFilters, page, limit: currentLimit });
-    } else {
-      fetchBuildingCosts(page, currentLimit);
-    }
+    setCurrentPage(page);
   };
 
   const handleLimitChange = (limit: number) => {
     setCurrentLimit(limit);
-    if (Object.keys(currentFilters).length > 0) {
-      searchBuildingCosts({ ...currentFilters, page: 1, limit });
-    } else {
-      fetchBuildingCosts(1, limit);
-    }
+    setCurrentPage(1); // Reset to first page when limit changes
   };
 
   return (
@@ -104,7 +170,17 @@ export default function BuildingCostPage() {
       {/* Table */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-lg">Building Cost Data</CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-lg">Building Cost Data</CardTitle>
+            {!buildingCostLoading && (
+              <span className="text-sm text-muted-foreground">
+                Showing {paginatedData.length} of {filteredData.length} records
+                {Object.keys(currentFilters).length > 0 && (
+                  <span className="ml-1">(filtered from {buildingCosts.length} total)</span>
+                )}
+              </span>
+            )}
+          </div>
         </CardHeader>
         <CardContent>
           {buildingCostLoading ? (
@@ -115,9 +191,11 @@ export default function BuildingCostPage() {
             <div className="text-center py-12 text-red-500">
               {buildingCostError}
             </div>
-          ) : buildingCosts.length === 0 ? (
+          ) : paginatedData.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground">
-              No data found
+              {Object.keys(currentFilters).length > 0
+                ? 'No data found matching the filters'
+                : 'No data found'}
             </div>
           ) : (
             <>
@@ -145,13 +223,10 @@ export default function BuildingCostPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {buildingCosts.map((row, index) => (
+                    {paginatedData.map((row, index) => (
                       <TableRow key={row.id} className="hover:bg-muted/30">
                         <TableCell className="text-center font-medium">
-                          {((buildingCostPagination?.page || 1) - 1) *
-                            (buildingCostPagination?.limit || 50) +
-                            index +
-                            1}
+                          {(currentPage - 1) * currentLimit + index + 1}
                         </TableCell>
                         <TableCell>
                           <Badge variant="outline">{row.year}</Badge>
@@ -216,7 +291,7 @@ export default function BuildingCostPage() {
 
               {/* Pagination */}
               <TablePagination
-                pagination={buildingCostPagination}
+                pagination={pagination}
                 onPageChange={handlePageChange}
                 onLimitChange={handleLimitChange}
               />

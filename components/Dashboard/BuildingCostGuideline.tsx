@@ -18,14 +18,16 @@ import {
 } from '@/data/buildingCostData';
 
 const formatRM = (value?: number) =>
-  value !== undefined ? `RM ${value.toFixed(2)}` : '-';
+  value !== undefined
+    ? `RM ${value.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : '-';
 
 export default function BuildingCostGuideline() {
   return (
     <Card className="mt-6">
       <CardHeader>
         <CardTitle className="text-lg font-semibold">
-          Building Cost Guideline (RM / m²)
+          Building Cost Guideline (RM / ft²)
         </CardTitle>
         <p className="text-sm text-muted-foreground">
           Source: JUBM & Arcadis Construction Cost Handbook Malaysia 2024, BCISM
