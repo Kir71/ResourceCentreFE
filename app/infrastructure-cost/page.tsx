@@ -29,11 +29,15 @@ import { useRcStore } from '@/store/rc/rcStore';
 import TablePagination from '@/components/rc/TablePagination';
 import { Button } from '@/components/ui/button';
 
-const formatRM = (value: number | null | undefined) =>
-  value != null ? `RM ${value.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '-';
+const formatRM = (value: number | string | null | undefined) =>
+  value != null && value !== '' 
+    ? `RM ${Number(value).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` 
+    : '-';
 
-const formatNumber = (value: number | null | undefined) =>
-  value != null ? value.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-';
+const formatNumber = (value: number | string | null | undefined) =>
+  value != null && value !== '' 
+    ? Number(value).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) 
+    : '-';
 
 interface HeaderFilters {
   year: string;
