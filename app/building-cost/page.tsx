@@ -249,7 +249,7 @@ export default function BuildingCostPage() {
           <div>
             <h1 className="text-2xl font-bold">Building Cost</h1>
             <p className="text-sm text-muted-foreground">
-              Table 1: Building Cost Analysis (RM/m²)
+              Table 1: Building Cost Analysis
             </p>
           </div>
         </div>
@@ -420,10 +420,10 @@ export default function BuildingCostPage() {
                         <TableCell className="text-right font-medium">
                           {formatRM(row.building_cost_rm)}
                         </TableCell>
-                        <TableCell className="text-right text-blue-600 font-medium">
+                        <TableCell className="text-right">
                           {formatNumber(row.analysis_rm_per_sqm)}
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-right text-blue-600 font-medium">
                           {formatNumber(row.analysis_rm_per_sqft)}
                         </TableCell>
                         <TableCell className="text-right">
