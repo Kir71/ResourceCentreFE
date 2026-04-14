@@ -34,7 +34,7 @@ import { useSettingsTab } from '@/store/global/settingTab';
 import storage from '../utils/storageUtils';
 
 const domain = process.env.NEXT_PUBLIC_APP_URL;
-const prodURLAuth = domain + '/auth/';
+const prodURLAuth = domain + '/sso/';
 
 // Helper function to decode JWT token
 export function decodeJWT(token: string) {
@@ -121,9 +121,15 @@ const Navbar = () => {
       token = result.data.token;
       //Redirect to application
       let url_link;
+      const isDevelopment = process.env.NEXT_PUBLIC_APP_ENV === 'development' || process.env.NODE_ENV === 'development'
+      const isProduction = process.env.NEXT_PUBLIC_APP_ENV === 'production' || process.env.NODE_ENV === 'production'
       if (window.location.hostname === 'localhost') {
-        url_link = 'http://localhost:3000/auth?token=' + token;
-      } else {
+        url_link = 'http://localhost:3000/sso?token=' + token;
+      }
+      else if (isDevelopment || isProduction) {
+        url_link = process.env.NEXT_PUBLIC_SSO_URL + token;
+      }
+      else {
         url_link = result.data.modulePath + '?token=' + token;
       }
 
@@ -169,7 +175,7 @@ const Navbar = () => {
         </div>
         <div className="hidden md:flex ">
           <h1 className="text-lg font-medium w-[200px]">
-            {urlPath == '/' ? 'Dashboard' : <></>}
+            {urlPath == '/' ? 'Resource Centre' : <></>}
             {urlPath == '/setting' ? 'Setting' : <></>}
             {urlPath.includes('/configuration') && 'Configuration'}
           </h1>

@@ -11,44 +11,77 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Tractor, Loader2, X } from 'lucide-react';
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import { Tractor, Loader2, X, Search, ChevronDown } from 'lucide-react';
 import { useRcStore } from '@/store/rc/rcStore';
 import TablePagination from '@/components/rc/TablePagination';
 import { Button } from '@/components/ui/button';
 
 const formatRM = (value: number | string | null | undefined) =>
-  value != null && value !== '' 
-    ? `RM ${Number(value).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` 
+  value != null && value !== ''
+    ? `RM ${Number(value).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
     : '-';
 
 const formatNumber = (value: number | string | null | undefined) =>
-  value != null && value !== '' 
-    ? Number(value).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) 
+  value != null && value !== ''
+    ? Number(value).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     : '-';
 
-interface HeaderFilters {
-  year: string;
-  state: string;
-  district: string;
-  developmentType: string;
+interface SearchFilters {
+  years: string[];
+  states: string[];
+  districts: string[];
+  developmentTypes: string[];
   soilType: string;
   terrain: string;
 }
 
-const initialFilters: HeaderFilters = {
-  year: '',
-  state: '',
-  district: '',
-  developmentType: '',
+const initialFilters: SearchFilters = {
+  years: [],
+  states: [],
+  districts: [],
+  developmentTypes: [],
   soilType: '',
   terrain: '',
+};
+
+// Reusable Truncated Cell with Tooltip
+const TruncatedCell = ({
+  value,
+  maxWidth = 'max-w-[120px]',
+}: {
+  value: string | null | undefined;
+  maxWidth?: string;
+}) => {
+  if (!value) return <span>-</span>;
+
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className={`${maxWidth} truncate block cursor-default`}>
+            {value}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent side="top" className="max-w-[300px]">
+          <p className="break-words">{value}</p>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
 };
 
 export default function EarthworksPage() {
@@ -59,9 +92,15 @@ export default function EarthworksPage() {
     fetchEarthworksCosts,
   } = useRcStore();
 
-  const [headerFilters, setHeaderFilters] = useState<HeaderFilters>(initialFilters);
+  const [searchFilters, setSearchFilters] = useState<SearchFilters>(initialFilters);
   const [currentPage, setCurrentPage] = useState(1);
   const [currentLimit, setCurrentLimit] = useState(50);
+
+  // Popover states
+  const [yearPopoverOpen, setYearPopoverOpen] = useState(false);
+  const [statePopoverOpen, setStatePopoverOpen] = useState(false);
+  const [districtPopoverOpen, setDistrictPopoverOpen] = useState(false);
+  const [developmentTypePopoverOpen, setDevelopmentTypePopoverOpen] = useState(false);
 
   // Fetch all data once on mount
   useEffect(() => {
@@ -75,8 +114,6 @@ export default function EarthworksPage() {
         years: [],
         states: [],
         developmentTypes: [],
-        soilTypes: [],
-        terrains: [],
       };
     }
 
@@ -96,53 +133,60 @@ export default function EarthworksPage() {
       years: getUniqueValues('year'),
       states: getUniqueValues('state_name'),
       developmentTypes: getUniqueValues('development_type'),
-      soilTypes: getUniqueValues('soil_type'),
-      terrains: getUniqueValues('terrain_type'),
     };
   }, [earthworksCosts]);
 
-  // Get districts based on selected state
+  // Get districts based on selected states
   const districtOptions = useMemo(() => {
-    if (!earthworksCosts || earthworksCosts.length === 0 || !headerFilters.state) {
+    if (!earthworksCosts || earthworksCosts.length === 0) {
       return [];
     }
 
-    const districts = earthworksCosts
-      .filter((row: any) => row.state_name === headerFilters.state)
+    // If no states selected, show all districts
+    // If states selected, show districts from those states only
+    const filteredCosts = searchFilters.states.length > 0
+      ? earthworksCosts.filter((row: any) => searchFilters.states.includes(row.state_name))
+      : earthworksCosts;
+
+    const districts = filteredCosts
       .map((row: any) => row.district_name)
       .filter((value: any) => value != null && value !== '')
       .filter((value: any, index: number, self: any[]) => self.indexOf(value) === index)
       .sort((a: string, b: string) => a.localeCompare(b));
 
     return districts;
-  }, [earthworksCosts, headerFilters.state]);
+  }, [earthworksCosts, searchFilters.states]);
 
   // Filter data on the frontend
   const filteredData = useMemo(() => {
     if (!earthworksCosts || earthworksCosts.length === 0) return [];
 
     return earthworksCosts.filter((row) => {
-      if (headerFilters.year && row.year !== Number(headerFilters.year)) {
+      if (searchFilters.years.length > 0 && !searchFilters.years.includes(String(row.year))) {
         return false;
       }
-      if (headerFilters.state && row.state_name !== headerFilters.state) {
+      if (searchFilters.states.length > 0 && !searchFilters.states.includes(row.state_name)) {
         return false;
       }
-      if (headerFilters.district && row.district_name !== headerFilters.district) {
+      if (searchFilters.districts.length > 0 && !searchFilters.districts.includes(row.district_name)) {
         return false;
       }
-      if (headerFilters.developmentType && row.development_type !== headerFilters.developmentType) {
+      if (searchFilters.developmentTypes.length > 0 && !searchFilters.developmentTypes.includes(row.development_type || '')) {
         return false;
       }
-      if (headerFilters.soilType && row.soil_type !== headerFilters.soilType) {
-        return false;
+      if (searchFilters.soilType) {
+        if (!row.soil_type || !row.soil_type.toLowerCase().includes(searchFilters.soilType.toLowerCase())) {
+          return false;
+        }
       }
-      if (headerFilters.terrain && row.terrain_type !== headerFilters.terrain) {
-        return false;
+      if (searchFilters.terrain) {
+        if (!row.terrain_type || !row.terrain_type.toLowerCase().includes(searchFilters.terrain.toLowerCase())) {
+          return false;
+        }
       }
       return true;
     });
-  }, [earthworksCosts, headerFilters]);
+  }, [earthworksCosts, searchFilters]);
 
   // Paginate filtered data
   const paginatedData = useMemo(() => {
@@ -163,24 +207,55 @@ export default function EarthworksPage() {
     };
   }, [filteredData.length, currentPage, currentLimit]);
 
-  const handleFilterChange = (key: keyof HeaderFilters, value: string) => {
-    setHeaderFilters((prev) => {
+  const handleFilterChange = (key: keyof SearchFilters, value: string | string[]) => {
+    setSearchFilters((prev) => {
       const newFilters = { ...prev, [key]: value };
-      // Reset district when state changes
-      if (key === 'state') {
-        newFilters.district = '';
+      // Reset districts when states change
+      if (key === 'states') {
+        const validDistricts = earthworksCosts
+          .filter((row: any) => (value as string[]).length === 0 || (value as string[]).includes(row.state_name))
+          .map((row: any) => row.district_name);
+        newFilters.districts = prev.districts.filter((d) => validDistricts.includes(d));
       }
       return newFilters;
     });
     setCurrentPage(1);
   };
 
-  const handleClearFilters = () => {
-    setHeaderFilters(initialFilters);
+  const handleToggle = (key: 'years' | 'states' | 'districts' | 'developmentTypes', value: string) => {
+    setSearchFilters((prev) => {
+      const currentValues = prev[key];
+      const newValues = currentValues.includes(value)
+        ? currentValues.filter((v) => v !== value)
+        : [...currentValues, value];
+
+      const newFilters = { ...prev, [key]: newValues };
+
+      // Reset districts when states change
+      if (key === 'states') {
+        const validDistricts = earthworksCosts
+          .filter((row: any) => newValues.length === 0 || newValues.includes(row.state_name))
+          .map((row: any) => row.district_name);
+        newFilters.districts = prev.districts.filter((d) => validDistricts.includes(d));
+      }
+
+      return newFilters;
+    });
     setCurrentPage(1);
   };
 
-  const hasActiveFilters = Object.values(headerFilters).some((v) => v !== '');
+  const handleClearFilters = () => {
+    setSearchFilters(initialFilters);
+    setCurrentPage(1);
+  };
+
+  const hasActiveFilters =
+    searchFilters.years.length > 0 ||
+    searchFilters.states.length > 0 ||
+    searchFilters.districts.length > 0 ||
+    searchFilters.developmentTypes.length > 0 ||
+    searchFilters.soilType !== '' ||
+    searchFilters.terrain !== '';
 
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
@@ -191,39 +266,86 @@ export default function EarthworksPage() {
     setCurrentPage(1);
   };
 
-  // Reusable filter select component for table headers
-  const HeaderFilterSelect = ({
-    value,
-    onChange,
+  // Reusable Multi-Select Popover Component
+  const MultiSelectPopover = ({
+    label,
     options,
-    placeholder,
+    selectedValues,
+    onToggle,
+    onClear,
+    open,
+    onOpenChange,
     disabled = false,
+    placeholder,
+    emptyMessage,
   }: {
-    value: string;
-    onChange: (value: string) => void;
+    label: string;
     options: (string | number)[];
-    placeholder: string;
+    selectedValues: string[];
+    onToggle: (value: string) => void;
+    onClear: () => void;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
     disabled?: boolean;
+    placeholder: string;
+    emptyMessage?: string;
   }) => (
-    <Select value={value} onValueChange={onChange} disabled={disabled}>
-      <SelectTrigger className={`h-7 text-xs mt-1 w-full min-w-[80px] ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}>
-        <SelectValue placeholder={placeholder} />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="__all__">All</SelectItem>
-        {options.map((option) => (
-          <SelectItem key={String(option)} value={String(option)}>
-            {String(option)}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <div className="space-y-2">
+      <Label>{label}</Label>
+      <Popover open={open} onOpenChange={onOpenChange}>
+        <PopoverTrigger asChild>
+          <Button
+            variant="outline"
+            role="combobox"
+            className={`w-full justify-between font-normal ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+            disabled={disabled}
+          >
+            <span className="truncate">
+              {selectedValues.length === 0
+                ? placeholder
+                : selectedValues.length === 1
+                  ? selectedValues[0]
+                  : `${selectedValues.length} selected`}
+            </span>
+            <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-[250px] p-0" align="start">
+          <div className="p-2 border-b">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="w-full justify-start"
+              onClick={onClear}
+            >
+              Clear selection
+            </Button>
+          </div>
+          <div className="max-h-[300px] overflow-y-auto p-2">
+            {options.length === 0 ? (
+              <div className="text-sm text-muted-foreground p-2 text-center">
+                {emptyMessage || 'No options available'}
+              </div>
+            ) : (
+              options.map((option) => (
+                <div
+                  key={String(option)}
+                  className="flex items-center space-x-2 p-2 hover:bg-muted rounded cursor-pointer"
+                  onClick={() => onToggle(String(option))}
+                >
+                  <Checkbox
+                    checked={selectedValues.includes(String(option))}
+                    onCheckedChange={() => onToggle(String(option))}
+                  />
+                  <span className="text-sm flex-1">{String(option)}</span>
+                </div>
+              ))
+            )}
+          </div>
+        </PopoverContent>
+      </Popover>
+    </div>
   );
-
-  // Wrapper to handle "All" selection
-  const handleSelectChange = (key: keyof HeaderFilters) => (value: string) => {
-    handleFilterChange(key, value === '__all__' ? '' : value);
-  };
 
   return (
     <div className="p-4 max-w-full">
@@ -240,18 +362,165 @@ export default function EarthworksPage() {
             </p>
           </div>
         </div>
-        {hasActiveFilters && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleClearFilters}
-            className="flex items-center gap-1"
-          >
-            <X className="h-4 w-4" />
-            Clear Filters
-          </Button>
-        )}
       </div>
+
+      {/* Search Area */}
+      <Card className="mb-6">
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Search className="h-5 w-5" />
+              Search Filters
+            </CardTitle>
+            {hasActiveFilters && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleClearFilters}
+                className="flex items-center gap-1"
+              >
+                <X className="h-4 w-4" />
+                Clear All
+              </Button>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {/* Year - Multi-select */}
+            <MultiSelectPopover
+              label="Year"
+              options={filterOptions.years}
+              selectedValues={searchFilters.years}
+              onToggle={(value) => handleToggle('years', value)}
+              onClear={() => handleFilterChange('years', [])}
+              open={yearPopoverOpen}
+              onOpenChange={setYearPopoverOpen}
+              placeholder="All Years"
+            />
+
+            {/* State - Multi-select */}
+            <MultiSelectPopover
+              label="State"
+              options={filterOptions.states}
+              selectedValues={searchFilters.states}
+              onToggle={(value) => handleToggle('states', value)}
+              onClear={() => handleFilterChange('states', [])}
+              open={statePopoverOpen}
+              onOpenChange={setStatePopoverOpen}
+              placeholder="All States"
+            />
+
+            {/* District - Multi-select */}
+            <MultiSelectPopover
+              label="District"
+              options={districtOptions}
+              selectedValues={searchFilters.districts}
+              onToggle={(value) => handleToggle('districts', value)}
+              onClear={() => handleFilterChange('districts', [])}
+              open={districtPopoverOpen}
+              onOpenChange={setDistrictPopoverOpen}
+              placeholder="All Districts"
+              emptyMessage={searchFilters.states.length === 0 ? 'Select a state first or showing all' : 'No districts found'}
+            />
+
+            {/* Development Type - Multi-select */}
+            <MultiSelectPopover
+              label="Development Type"
+              options={filterOptions.developmentTypes}
+              selectedValues={searchFilters.developmentTypes}
+              onToggle={(value) => handleToggle('developmentTypes', value)}
+              onClear={() => handleFilterChange('developmentTypes', [])}
+              open={developmentTypePopoverOpen}
+              onOpenChange={setDevelopmentTypePopoverOpen}
+              placeholder="All Development Types"
+            />
+
+            {/* Soil Type - Text search */}
+            <div className="space-y-2">
+              <Label htmlFor="soilType">Soil Type</Label>
+              <Input
+                id="soilType"
+                placeholder="Search soil type..."
+                value={searchFilters.soilType}
+                onChange={(e) => handleFilterChange('soilType', e.target.value)}
+              />
+            </div>
+
+            {/* Terrain - Text search */}
+            <div className="space-y-2">
+              <Label htmlFor="terrain">Terrain</Label>
+              <Input
+                id="terrain"
+                placeholder="Search terrain..."
+                value={searchFilters.terrain}
+                onChange={(e) => handleFilterChange('terrain', e.target.value)}
+              />
+            </div>
+          </div>
+
+          {/* Active Filters Display */}
+          {hasActiveFilters && (
+            <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t">
+              <span className="text-sm text-muted-foreground">Active filters:</span>
+              {searchFilters.years.map((year) => (
+                <Badge key={`year-${year}`} variant="secondary" className="flex items-center gap-1">
+                  Year: {year}
+                  <X
+                    className="h-3 w-3 cursor-pointer"
+                    onClick={() => handleToggle('years', year)}
+                  />
+                </Badge>
+              ))}
+              {searchFilters.states.map((state) => (
+                <Badge key={`state-${state}`} variant="secondary" className="flex items-center gap-1">
+                  State: {state}
+                  <X
+                    className="h-3 w-3 cursor-pointer"
+                    onClick={() => handleToggle('states', state)}
+                  />
+                </Badge>
+              ))}
+              {searchFilters.districts.map((district) => (
+                <Badge key={`district-${district}`} variant="secondary" className="flex items-center gap-1">
+                  District: {district}
+                  <X
+                    className="h-3 w-3 cursor-pointer"
+                    onClick={() => handleToggle('districts', district)}
+                  />
+                </Badge>
+              ))}
+              {searchFilters.developmentTypes.map((type) => (
+                <Badge key={`type-${type}`} variant="secondary" className="flex items-center gap-1">
+                  {type}
+                  <X
+                    className="h-3 w-3 cursor-pointer"
+                    onClick={() => handleToggle('developmentTypes', type)}
+                  />
+                </Badge>
+              ))}
+              {searchFilters.soilType && (
+                <Badge variant="secondary" className="flex items-center gap-1">
+                  Soil: {searchFilters.soilType}
+                  <X
+                    className="h-3 w-3 cursor-pointer"
+                    onClick={() => handleFilterChange('soilType', '')}
+                  />
+                </Badge>
+              )}
+              {searchFilters.terrain && (
+                <Badge variant="secondary" className="flex items-center gap-1">
+                  Terrain: {searchFilters.terrain}
+                  <X
+                    className="h-3 w-3 cursor-pointer"
+                    onClick={() => handleFilterChange('terrain', '')}
+                  />
+                </Badge>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Table */}
       <Card>
@@ -290,34 +559,9 @@ export default function EarthworksPage() {
                   <TableHeader>
                     <TableRow className="bg-muted/50">
                       <TableHead className="text-center w-[50px]">No.</TableHead>
-                      <TableHead className="min-w-[100px] p-2">
-                        <div>Year</div>
-                        <HeaderFilterSelect
-                          value={headerFilters.year}
-                          onChange={handleSelectChange('year')}
-                          options={filterOptions.years}
-                          placeholder="All"
-                        />
-                      </TableHead>
-                      <TableHead className="min-w-[140px]">
-                        <div>State</div>
-                        <HeaderFilterSelect
-                          value={headerFilters.state}
-                          onChange={handleSelectChange('state')}
-                          options={filterOptions.states}
-                          placeholder="All"
-                        />
-                      </TableHead>
-                      <TableHead className="min-w-[140px]">
-                        <div>District</div>
-                        <HeaderFilterSelect
-                          value={headerFilters.district}
-                          onChange={handleSelectChange('district')}
-                          options={districtOptions}
-                          placeholder={headerFilters.state ? 'All' : 'Select state first'}
-                          disabled={!headerFilters.state}
-                        />
-                      </TableHead>
+                      <TableHead className="min-w-[80px]">Year</TableHead>
+                      <TableHead className="min-w-[120px]">State</TableHead>
+                      <TableHead className="min-w-[120px]">District</TableHead>
                       <TableHead className="text-right">Earthworks Cost</TableHead>
                       <TableHead className="text-right">Land Area (Ha)</TableHead>
                       <TableHead className="text-right">Land Area (ft²)</TableHead>
@@ -325,34 +569,10 @@ export default function EarthworksPage() {
                       <TableHead className="text-right">RM/Ha</TableHead>
                       <TableHead className="text-right">RM/ft²</TableHead>
                       <TableHead className="text-right">RM/Unit</TableHead>
-                      <TableHead className="min-w-[150px]">
-                        <div>Development Type</div>
-                        <HeaderFilterSelect
-                          value={headerFilters.developmentType}
-                          onChange={handleSelectChange('developmentType')}
-                          options={filterOptions.developmentTypes}
-                          placeholder="All"
-                        />
-                      </TableHead>
-                      <TableHead className="min-w-[140px]">
-                        <div>Soil Type</div>
-                        <HeaderFilterSelect
-                          value={headerFilters.soilType}
-                          onChange={handleSelectChange('soilType')}
-                          options={filterOptions.soilTypes}
-                          placeholder="All"
-                        />
-                      </TableHead>
-                      <TableHead className="min-w-[130px]">
-                        <div>Terrain</div>
-                        <HeaderFilterSelect
-                          value={headerFilters.terrain}
-                          onChange={handleSelectChange('terrain')}
-                          options={filterOptions.terrains}
-                          placeholder="All"
-                        />
-                      </TableHead>
-                      <TableHead>Remarks</TableHead>
+                      <TableHead className="min-w-[150px]">Development Type</TableHead>
+                      <TableHead className="min-w-[140px]">Soil Type</TableHead>
+                      <TableHead className="min-w-[130px]">Terrain</TableHead>
+                      <TableHead className="min-w-[200px]">Remarks</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -380,10 +600,10 @@ export default function EarthworksPage() {
                         <TableCell className="text-right">
                           {row.num_units?.toLocaleString() || '-'}
                         </TableCell>
-                        <TableCell className="text-right text-amber-600 font-medium">
+                        <TableCell className="text-right">
                           {formatNumber(row.analysis_rm_per_ha)}
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-right text-amber-600 font-medium">
                           {formatNumber(row.analysis_rm_per_sqft)}
                         </TableCell>
                         <TableCell className="text-right">
@@ -391,23 +611,30 @@ export default function EarthworksPage() {
                         </TableCell>
                         <TableCell>
                           {row.development_type ? (
-                            <Badge variant="secondary">
-                              {row.development_type}
-                            </Badge>
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Badge variant="secondary" className="cursor-default max-w-[140px] truncate block">
+                                    {row.development_type}
+                                  </Badge>
+                                </TooltipTrigger>
+                                <TooltipContent side="top" className="max-w-[300px]">
+                                  <p className="break-words">{row.development_type}</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
                           ) : (
                             '-'
                           )}
                         </TableCell>
-                        <TableCell className="max-w-[150px] truncate">
-                          {row.soil_type || '-'}
+                        <TableCell>
+                          <TruncatedCell value={row.soil_type} maxWidth="max-w-[140px]" />
                         </TableCell>
                         <TableCell>
-                          {row.terrain_type || '-'}
+                          <TruncatedCell value={row.terrain_type} maxWidth="max-w-[130px]" />
                         </TableCell>
-                        <TableCell className="max-w-[200px]">
-                          <p className="truncate" title={row.remarks || ''}>
-                            {row.remarks || '-'}
-                          </p>
+                        <TableCell>
+                          <TruncatedCell value={row.remarks} maxWidth="max-w-[200px]" />
                         </TableCell>
                       </TableRow>
                     ))}

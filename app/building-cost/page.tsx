@@ -11,51 +11,84 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Building2, Loader2, X } from 'lucide-react';
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import { Building2, Loader2, X, Search, ChevronDown } from 'lucide-react';
 import { useRcStore } from '@/store/rc/rcStore';
 import TablePagination from '@/components/rc/TablePagination';
 import { Button } from '@/components/ui/button';
 
 const formatRM = (value: number | string | null | undefined) =>
-  value != null && value !== '' 
-    ? `RM ${Number(value).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` 
+  value != null && value !== ''
+    ? `RM ${Number(value).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
     : '-';
 
 const formatNumber = (value: number | string | null | undefined) =>
-  value != null && value !== '' 
-    ? Number(value).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) 
+  value != null && value !== ''
+    ? Number(value).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     : '-';
-    
+
 const formatPercentage = (value: number | null | undefined) =>
   value != null ? `${(value * 100).toFixed(1)}%` : '-';
 
-interface HeaderFilters {
-  year: string;
-  state: string;
-  district: string;
-  buildingType: string;
+interface SearchFilters {
+  years: string[];
+  states: string[];
+  districts: string[];
+  buildingTypes: string[];
   roof: string;
   ceiling: string;
   wall: string;
   flooring: string;
 }
 
-const initialFilters: HeaderFilters = {
-  year: '',
-  state: '',
-  district: '',
-  buildingType: '',
+const initialFilters: SearchFilters = {
+  years: [],
+  states: [],
+  districts: [],
+  buildingTypes: [],
   roof: '',
   ceiling: '',
   wall: '',
   flooring: '',
+};
+
+// Reusable Truncated Cell with Tooltip
+const TruncatedCell = ({ 
+  value, 
+  maxWidth = 'max-w-[120px]' 
+}: { 
+  value: string | null | undefined; 
+  maxWidth?: string;
+}) => {
+  if (!value) return <span>-</span>;
+  
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className={`${maxWidth} truncate block cursor-default`}>
+            {value}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent side="top" className="max-w-[300px]">
+          <p className="break-words">{value}</p>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
 };
 
 export default function BuildingCostPage() {
@@ -66,9 +99,15 @@ export default function BuildingCostPage() {
     fetchBuildingCosts,
   } = useRcStore();
 
-  const [headerFilters, setHeaderFilters] = useState<HeaderFilters>(initialFilters);
+  const [searchFilters, setSearchFilters] = useState<SearchFilters>(initialFilters);
   const [currentPage, setCurrentPage] = useState(1);
   const [currentLimit, setCurrentLimit] = useState(50);
+  
+  // Popover states
+  const [yearPopoverOpen, setYearPopoverOpen] = useState(false);
+  const [statePopoverOpen, setStatePopoverOpen] = useState(false);
+  const [districtPopoverOpen, setDistrictPopoverOpen] = useState(false);
+  const [buildingTypePopoverOpen, setBuildingTypePopoverOpen] = useState(false);
 
   // Fetch all data once on mount
   useEffect(() => {
@@ -82,10 +121,6 @@ export default function BuildingCostPage() {
         years: [],
         states: [],
         buildingTypes: [],
-        roofs: [],
-        ceilings: [],
-        walls: [],
-        floorings: [],
       };
     }
 
@@ -105,61 +140,70 @@ export default function BuildingCostPage() {
       years: getUniqueValues('year'),
       states: getUniqueValues('state_name'),
       buildingTypes: getUniqueValues('building_type'),
-      roofs: getUniqueValues('roof_type'),
-      ceilings: getUniqueValues('ceiling_type'),
-      walls: getUniqueValues('wall_type'),
-      floorings: getUniqueValues('flooring_type'),
     };
   }, [buildingCosts]);
 
-  // Get districts based on selected state
+  // Get districts based on selected states
   const districtOptions = useMemo(() => {
-    if (!buildingCosts || buildingCosts.length === 0 || !headerFilters.state) {
+    if (!buildingCosts || buildingCosts.length === 0) {
       return [];
     }
 
-    const districts = buildingCosts
-      .filter((row: any) => row.state_name === headerFilters.state)
+    // If no states selected, show all districts
+    // If states selected, show districts from those states only
+    const filteredCosts = searchFilters.states.length > 0
+      ? buildingCosts.filter((row: any) => searchFilters.states.includes(row.state_name))
+      : buildingCosts;
+
+    const districts = filteredCosts
       .map((row: any) => row.district_name)
       .filter((value: any) => value != null && value !== '')
       .filter((value: any, index: number, self: any[]) => self.indexOf(value) === index)
       .sort((a: string, b: string) => a.localeCompare(b));
 
     return districts;
-  }, [buildingCosts, headerFilters.state]);
+  }, [buildingCosts, searchFilters.states]);
 
   // Filter data on the frontend
   const filteredData = useMemo(() => {
     if (!buildingCosts || buildingCosts.length === 0) return [];
 
     return buildingCosts.filter((row) => {
-      if (headerFilters.year && row.year !== Number(headerFilters.year)) {
+      if (searchFilters.years.length > 0 && !searchFilters.years.includes(String(row.year))) {
         return false;
       }
-      if (headerFilters.state && row.state_name !== headerFilters.state) {
+      if (searchFilters.states.length > 0 && !searchFilters.states.includes(row.state_name)) {
         return false;
       }
-      if (headerFilters.district && row.district_name !== headerFilters.district) {
+      if (searchFilters.districts.length > 0 && !searchFilters.districts.includes(row.district_name)) {
         return false;
       }
-      if (headerFilters.buildingType && row.building_type !== headerFilters.buildingType) {
+      if (searchFilters.buildingTypes.length > 0 && !searchFilters.buildingTypes.includes(row.building_type)) {
         return false;
       }
-      if (headerFilters.roof && row.roof_type !== headerFilters.roof) {
-        return false;
+      if (searchFilters.roof) {
+        if (!row.roof_type || !row.roof_type.toLowerCase().includes(searchFilters.roof.toLowerCase())) {
+          return false;
+        }
       }
-      if (headerFilters.ceiling && row.ceiling_type !== headerFilters.ceiling) {
-        return false;
+      if (searchFilters.ceiling) {
+        if (!row.ceiling_type || !row.ceiling_type.toLowerCase().includes(searchFilters.ceiling.toLowerCase())) {
+          return false;
+        }
       }
-      if (headerFilters.wall && row.wall_type !== headerFilters.wall) {
-        return false;
+      if (searchFilters.wall) {
+        if (!row.wall_type || !row.wall_type.toLowerCase().includes(searchFilters.wall.toLowerCase())) {
+          return false;
+        }
       }
-      if (headerFilters.flooring && row.flooring_type !== headerFilters.flooring) {
-        return false;
+      if (searchFilters.flooring) {
+        if (!row.flooring_type || !row.flooring_type.toLowerCase().includes(searchFilters.flooring.toLowerCase())) {
+          return false;
+        }
       }
       return true;
     });
-  }, [buildingCosts, headerFilters]);
+  }, [buildingCosts, searchFilters]);
 
   // Paginate filtered data
   const paginatedData = useMemo(() => {
@@ -180,24 +224,58 @@ export default function BuildingCostPage() {
     };
   }, [filteredData.length, currentPage, currentLimit]);
 
-  const handleFilterChange = (key: keyof HeaderFilters, value: string) => {
-    setHeaderFilters((prev) => {
+  const handleFilterChange = (key: keyof SearchFilters, value: string | string[]) => {
+    setSearchFilters((prev) => {
       const newFilters = { ...prev, [key]: value };
-      // Reset district when state changes
-      if (key === 'state') {
-        newFilters.district = '';
+      // Reset districts when states change
+      if (key === 'states') {
+        // Remove any selected districts that are no longer valid
+        const validDistricts = buildingCosts
+          .filter((row: any) => (value as string[]).length === 0 || (value as string[]).includes(row.state_name))
+          .map((row: any) => row.district_name);
+        newFilters.districts = prev.districts.filter((d) => validDistricts.includes(d));
       }
       return newFilters;
     });
     setCurrentPage(1);
   };
 
-  const handleClearFilters = () => {
-    setHeaderFilters(initialFilters);
+  const handleToggle = (key: 'years' | 'states' | 'districts' | 'buildingTypes', value: string) => {
+    setSearchFilters((prev) => {
+      const currentValues = prev[key];
+      const newValues = currentValues.includes(value)
+        ? currentValues.filter((v) => v !== value)
+        : [...currentValues, value];
+      
+      const newFilters = { ...prev, [key]: newValues };
+      
+      // Reset districts when states change
+      if (key === 'states') {
+        const validDistricts = buildingCosts
+          .filter((row: any) => newValues.length === 0 || newValues.includes(row.state_name))
+          .map((row: any) => row.district_name);
+        newFilters.districts = prev.districts.filter((d) => validDistricts.includes(d));
+      }
+      
+      return newFilters;
+    });
     setCurrentPage(1);
   };
 
-  const hasActiveFilters = Object.values(headerFilters).some((v) => v !== '');
+  const handleClearFilters = () => {
+    setSearchFilters(initialFilters);
+    setCurrentPage(1);
+  };
+
+  const hasActiveFilters =
+    searchFilters.years.length > 0 ||
+    searchFilters.states.length > 0 ||
+    searchFilters.districts.length > 0 ||
+    searchFilters.buildingTypes.length > 0 ||
+    searchFilters.roof !== '' ||
+    searchFilters.ceiling !== '' ||
+    searchFilters.wall !== '' ||
+    searchFilters.flooring !== '';
 
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
@@ -208,39 +286,86 @@ export default function BuildingCostPage() {
     setCurrentPage(1);
   };
 
-  // Reusable filter select component for table headers
-  const HeaderFilterSelect = ({
-    value,
-    onChange,
+  // Reusable Multi-Select Popover Component
+  const MultiSelectPopover = ({
+    label,
     options,
-    placeholder,
+    selectedValues,
+    onToggle,
+    onClear,
+    open,
+    onOpenChange,
     disabled = false,
+    placeholder,
+    emptyMessage,
   }: {
-    value: string;
-    onChange: (value: string) => void;
+    label: string;
     options: (string | number)[];
-    placeholder: string;
+    selectedValues: string[];
+    onToggle: (value: string) => void;
+    onClear: () => void;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
     disabled?: boolean;
+    placeholder: string;
+    emptyMessage?: string;
   }) => (
-    <Select value={value} onValueChange={onChange} disabled={disabled}>
-      <SelectTrigger className={`h-7 text-xs mt-1 w-full min-w-[80px] ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}>
-        <SelectValue placeholder={placeholder} />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="__all__">All</SelectItem>
-        {options.map((option) => (
-          <SelectItem key={String(option)} value={String(option)}>
-            {String(option)}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <div className="space-y-2">
+      <Label>{label}</Label>
+      <Popover open={open} onOpenChange={onOpenChange}>
+        <PopoverTrigger asChild>
+          <Button
+            variant="outline"
+            role="combobox"
+            className={`w-full justify-between font-normal ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+            disabled={disabled}
+          >
+            <span className="truncate">
+              {selectedValues.length === 0
+                ? placeholder
+                : selectedValues.length === 1
+                  ? selectedValues[0]
+                  : `${selectedValues.length} selected`}
+            </span>
+            <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-[250px] p-0" align="start">
+          <div className="p-2 border-b">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="w-full justify-start"
+              onClick={onClear}
+            >
+              Clear selection
+            </Button>
+          </div>
+          <div className="max-h-[300px] overflow-y-auto p-2">
+            {options.length === 0 ? (
+              <div className="text-sm text-muted-foreground p-2 text-center">
+                {emptyMessage || 'No options available'}
+              </div>
+            ) : (
+              options.map((option) => (
+                <div
+                  key={String(option)}
+                  className="flex items-center space-x-2 p-2 hover:bg-muted rounded cursor-pointer"
+                  onClick={() => onToggle(String(option))}
+                >
+                  <Checkbox
+                    checked={selectedValues.includes(String(option))}
+                    onCheckedChange={() => onToggle(String(option))}
+                  />
+                  <span className="text-sm flex-1">{String(option)}</span>
+                </div>
+              ))
+            )}
+          </div>
+        </PopoverContent>
+      </Popover>
+    </div>
   );
-
-  // Wrapper to handle "All" selection
-  const handleSelectChange = (key: keyof HeaderFilters) => (value: string) => {
-    handleFilterChange(key, value === '__all__' ? '' : value);
-  };
 
   return (
     <div className="p-4 max-w-full">
@@ -257,18 +382,205 @@ export default function BuildingCostPage() {
             </p>
           </div>
         </div>
-        {hasActiveFilters && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleClearFilters}
-            className="flex items-center gap-1"
-          >
-            <X className="h-4 w-4" />
-            Clear Filters
-          </Button>
-        )}
       </div>
+
+      {/* Search Area */}
+      <Card className="mb-6">
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Search className="h-5 w-5" />
+              Search Filters
+            </CardTitle>
+            {hasActiveFilters && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleClearFilters}
+                className="flex items-center gap-1"
+              >
+                <X className="h-4 w-4" />
+                Clear All
+              </Button>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* Year - Multi-select */}
+            <MultiSelectPopover
+              label="Year"
+              options={filterOptions.years}
+              selectedValues={searchFilters.years}
+              onToggle={(value) => handleToggle('years', value)}
+              onClear={() => handleFilterChange('years', [])}
+              open={yearPopoverOpen}
+              onOpenChange={setYearPopoverOpen}
+              placeholder="All Years"
+            />
+
+            {/* State - Multi-select */}
+            <MultiSelectPopover
+              label="State"
+              options={filterOptions.states}
+              selectedValues={searchFilters.states}
+              onToggle={(value) => handleToggle('states', value)}
+              onClear={() => handleFilterChange('states', [])}
+              open={statePopoverOpen}
+              onOpenChange={setStatePopoverOpen}
+              placeholder="All States"
+            />
+
+            {/* District - Multi-select */}
+            <MultiSelectPopover
+              label="District"
+              options={districtOptions}
+              selectedValues={searchFilters.districts}
+              onToggle={(value) => handleToggle('districts', value)}
+              onClear={() => handleFilterChange('districts', [])}
+              open={districtPopoverOpen}
+              onOpenChange={setDistrictPopoverOpen}
+              placeholder="All Districts"
+              emptyMessage={searchFilters.states.length === 0 ? 'Select a state first or showing all' : 'No districts found'}
+            />
+
+            {/* Building Type - Multi-select */}
+            <MultiSelectPopover
+              label="Building Type"
+              options={filterOptions.buildingTypes}
+              selectedValues={searchFilters.buildingTypes}
+              onToggle={(value) => handleToggle('buildingTypes', value)}
+              onClear={() => handleFilterChange('buildingTypes', [])}
+              open={buildingTypePopoverOpen}
+              onOpenChange={setBuildingTypePopoverOpen}
+              placeholder="All Building Types"
+            />
+
+            {/* Roof - Text search */}
+            <div className="space-y-2">
+              <Label htmlFor="roof">Roof Type</Label>
+              <Input
+                id="roof"
+                placeholder="Search roof type..."
+                value={searchFilters.roof}
+                onChange={(e) => handleFilterChange('roof', e.target.value)}
+              />
+            </div>
+
+            {/* Ceiling - Text search */}
+            <div className="space-y-2">
+              <Label htmlFor="ceiling">Ceiling Type</Label>
+              <Input
+                id="ceiling"
+                placeholder="Search ceiling type..."
+                value={searchFilters.ceiling}
+                onChange={(e) => handleFilterChange('ceiling', e.target.value)}
+              />
+            </div>
+
+            {/* Wall - Text search */}
+            <div className="space-y-2">
+              <Label htmlFor="wall">Wall Type</Label>
+              <Input
+                id="wall"
+                placeholder="Search wall type..."
+                value={searchFilters.wall}
+                onChange={(e) => handleFilterChange('wall', e.target.value)}
+              />
+            </div>
+
+            {/* Flooring - Text search */}
+            <div className="space-y-2">
+              <Label htmlFor="flooring">Flooring Type</Label>
+              <Input
+                id="flooring"
+                placeholder="Search flooring type..."
+                value={searchFilters.flooring}
+                onChange={(e) => handleFilterChange('flooring', e.target.value)}
+              />
+            </div>
+          </div>
+
+          {/* Active Filters Display */}
+          {hasActiveFilters && (
+            <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t">
+              <span className="text-sm text-muted-foreground">Active filters:</span>
+              {searchFilters.years.map((year) => (
+                <Badge key={`year-${year}`} variant="secondary" className="flex items-center gap-1">
+                  Year: {year}
+                  <X
+                    className="h-3 w-3 cursor-pointer"
+                    onClick={() => handleToggle('years', year)}
+                  />
+                </Badge>
+              ))}
+              {searchFilters.states.map((state) => (
+                <Badge key={`state-${state}`} variant="secondary" className="flex items-center gap-1">
+                  State: {state}
+                  <X
+                    className="h-3 w-3 cursor-pointer"
+                    onClick={() => handleToggle('states', state)}
+                  />
+                </Badge>
+              ))}
+              {searchFilters.districts.map((district) => (
+                <Badge key={`district-${district}`} variant="secondary" className="flex items-center gap-1">
+                  District: {district}
+                  <X
+                    className="h-3 w-3 cursor-pointer"
+                    onClick={() => handleToggle('districts', district)}
+                  />
+                </Badge>
+              ))}
+              {searchFilters.buildingTypes.map((type) => (
+                <Badge key={`type-${type}`} variant="secondary" className="flex items-center gap-1">
+                  {type}
+                  <X
+                    className="h-3 w-3 cursor-pointer"
+                    onClick={() => handleToggle('buildingTypes', type)}
+                  />
+                </Badge>
+              ))}
+              {searchFilters.roof && (
+                <Badge variant="secondary" className="flex items-center gap-1">
+                  Roof: {searchFilters.roof}
+                  <X
+                    className="h-3 w-3 cursor-pointer"
+                    onClick={() => handleFilterChange('roof', '')}
+                  />
+                </Badge>
+              )}
+              {searchFilters.ceiling && (
+                <Badge variant="secondary" className="flex items-center gap-1">
+                  Ceiling: {searchFilters.ceiling}
+                  <X
+                    className="h-3 w-3 cursor-pointer"
+                    onClick={() => handleFilterChange('ceiling', '')}
+                  />
+                </Badge>
+              )}
+              {searchFilters.wall && (
+                <Badge variant="secondary" className="flex items-center gap-1">
+                  Wall: {searchFilters.wall}
+                  <X
+                    className="h-3 w-3 cursor-pointer"
+                    onClick={() => handleFilterChange('wall', '')}
+                  />
+                </Badge>
+              )}
+              {searchFilters.flooring && (
+                <Badge variant="secondary" className="flex items-center gap-1">
+                  Flooring: {searchFilters.flooring}
+                  <X
+                    className="h-3 w-3 cursor-pointer"
+                    onClick={() => handleFilterChange('flooring', '')}
+                  />
+                </Badge>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Table */}
       <Card>
@@ -307,43 +619,10 @@ export default function BuildingCostPage() {
                   <TableHeader>
                     <TableRow className="bg-muted/50">
                       <TableHead className="text-center w-[50px]">No.</TableHead>
-                      <TableHead className="min-w-[100px] p-2">
-                        <div>Year</div>
-                        <HeaderFilterSelect
-                          value={headerFilters.year}
-                          onChange={handleSelectChange('year')}
-                          options={filterOptions.years}
-                          placeholder="All"
-                        />
-                      </TableHead>
-                      <TableHead className="min-w-[140px]">
-                        <div>State</div>
-                        <HeaderFilterSelect
-                          value={headerFilters.state}
-                          onChange={handleSelectChange('state')}
-                          options={filterOptions.states}
-                          placeholder="All"
-                        />
-                      </TableHead>
-                      <TableHead className="min-w-[140px]">
-                        <div>District</div>
-                        <HeaderFilterSelect
-                          value={headerFilters.district}
-                          onChange={handleSelectChange('district')}
-                          options={districtOptions}
-                          placeholder={headerFilters.state ? 'All' : 'Select state first'}
-                          disabled={!headerFilters.state}
-                        />
-                      </TableHead>
-                      <TableHead className="min-w-[180px]">
-                        <div>Building Type</div>
-                        <HeaderFilterSelect
-                          value={headerFilters.buildingType}
-                          onChange={handleSelectChange('buildingType')}
-                          options={filterOptions.buildingTypes}
-                          placeholder="All"
-                        />
-                      </TableHead>
+                      <TableHead className="min-w-[80px]">Year</TableHead>
+                      <TableHead className="min-w-[120px]">State</TableHead>
+                      <TableHead className="min-w-[120px]">District</TableHead>
+                      <TableHead className="min-w-[180px]">Building Type</TableHead>
                       <TableHead className="text-right">Floor Area (m²)</TableHead>
                       <TableHead className="text-right">Floor Area (ft²)</TableHead>
                       <TableHead className="text-right">Building Cost</TableHead>
@@ -351,43 +630,11 @@ export default function BuildingCostPage() {
                       <TableHead className="text-right">RM/ft²</TableHead>
                       <TableHead className="text-right">M&E Cost</TableHead>
                       <TableHead className="text-center">M&E %</TableHead>
-                      <TableHead className="min-w-[130px]">
-                        <div>Roof</div>
-                        <HeaderFilterSelect
-                          value={headerFilters.roof}
-                          onChange={handleSelectChange('roof')}
-                          options={filterOptions.roofs}
-                          placeholder="All"
-                        />
-                      </TableHead>
-                      <TableHead className="min-w-[130px]">
-                        <div>Ceiling</div>
-                        <HeaderFilterSelect
-                          value={headerFilters.ceiling}
-                          onChange={handleSelectChange('ceiling')}
-                          options={filterOptions.ceilings}
-                          placeholder="All"
-                        />
-                      </TableHead>
-                      <TableHead className="min-w-[130px]">
-                        <div>Wall</div>
-                        <HeaderFilterSelect
-                          value={headerFilters.wall}
-                          onChange={handleSelectChange('wall')}
-                          options={filterOptions.walls}
-                          placeholder="All"
-                        />
-                      </TableHead>
-                      <TableHead className="min-w-[130px]">
-                        <div>Flooring</div>
-                        <HeaderFilterSelect
-                          value={headerFilters.flooring}
-                          onChange={handleSelectChange('flooring')}
-                          options={filterOptions.floorings}
-                          placeholder="All"
-                        />
-                      </TableHead>
-                      <TableHead>Remarks</TableHead>
+                      <TableHead className="min-w-[120px]">Roof</TableHead>
+                      <TableHead className="min-w-[120px]">Ceiling</TableHead>
+                      <TableHead className="min-w-[120px]">Wall</TableHead>
+                      <TableHead className="min-w-[120px]">Flooring</TableHead>
+                      <TableHead className="min-w-[150px]">Remarks</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -405,9 +652,18 @@ export default function BuildingCostPage() {
                         <TableCell>{row.district_name}</TableCell>
                         <TableCell>
                           <div className="max-w-[200px]">
-                            <p className="font-medium truncate">
-                              {row.building_type}
-                            </p>
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <p className="font-medium truncate cursor-default">
+                                    {row.building_type}
+                                  </p>
+                                </TooltipTrigger>
+                                <TooltipContent side="top" className="max-w-[300px]">
+                                  <p className="break-words">{row.building_type}</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
                             {row.category && (
                               <Badge variant="secondary" className="text-xs mt-1">
                                 {row.category}
@@ -436,20 +692,20 @@ export default function BuildingCostPage() {
                         <TableCell className="text-center">
                           {formatPercentage(row.me_percentage)}
                         </TableCell>
-                        <TableCell className="max-w-[120px] truncate">
-                          {row.roof_type || '-'}
+                        <TableCell>
+                          <TruncatedCell value={row.roof_type} />
                         </TableCell>
-                        <TableCell className="max-w-[120px] truncate">
-                          {row.ceiling_type || '-'}
+                        <TableCell>
+                          <TruncatedCell value={row.ceiling_type} />
                         </TableCell>
-                        <TableCell className="max-w-[120px] truncate">
-                          {row.wall_type || '-'}
+                        <TableCell>
+                          <TruncatedCell value={row.wall_type} />
                         </TableCell>
-                        <TableCell className="max-w-[120px] truncate">
-                          {row.flooring_type || '-'}
+                        <TableCell>
+                          <TruncatedCell value={row.flooring_type} />
                         </TableCell>
-                        <TableCell className="max-w-[150px] truncate">
-                          {row.remarks || '-'}
+                        <TableCell>
+                          <TruncatedCell value={row.remarks} maxWidth="max-w-[150px]" />
                         </TableCell>
                       </TableRow>
                     ))}

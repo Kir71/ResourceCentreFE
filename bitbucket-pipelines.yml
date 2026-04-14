@@ -1,0 +1,25 @@
+image: node:20
+
+pipelines:
+  branches:
+    dev:
+      - step:
+          name: Deploy to Development (uat-rc)
+          script:
+            - npm install --global vercel
+            - export VERCEL_ORG_ID=$VERCEL_ORG_ID
+            - export VERCEL_PROJECT_ID=$DEV_VERCEL_PROJECT_ID
+            - vercel pull --yes --environment=production --token=$VERCEL_TOKEN
+            - vercel build --prod --token=$VERCEL_TOKEN
+            - vercel deploy --prebuilt --prod --token=$VERCEL_TOKEN
+
+    main:
+      - step:
+          name: Deploy to Production (rc)
+          script:
+            - npm install --global vercel
+            - export VERCEL_ORG_ID=$VERCEL_ORG_ID
+            - export VERCEL_PROJECT_ID=$PROD_VERCEL_PROJECT_ID
+            - vercel pull --yes --environment=production --token=$VERCEL_TOKEN
+            - vercel build --prod --token=$VERCEL_TOKEN
+            - vercel deploy --prebuilt --prod --token=$VERCEL_TOKEN

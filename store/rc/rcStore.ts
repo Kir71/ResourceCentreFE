@@ -21,13 +21,9 @@ export interface BuildingCostRow {
   analysis_rm_per_sqft: number;
   me_cost_rm: number | null;
   me_percentage: number | null;
-  roof_type_id: number | null;
   roof_type: string | null;
-  ceiling_type_id: number | null;
   ceiling_type: string | null;
-  wall_type_id: number | null;
   wall_type: string | null;
-  flooring_type_id: number | null;
   flooring_type: string | null;
   includes_professional_fee: boolean;
   includes_project_mgmt_fee: boolean;
@@ -53,11 +49,8 @@ export interface EarthworksCostRow {
   analysis_rm_per_ha: number;
   analysis_rm_per_sqft: number;
   analysis_rm_per_unit: number;
-  development_type_id: number | null;
   development_type: string | null;
-  soil_type_id: number | null;
   soil_type: string | null;
-  terrain_type_id: number | null;
   terrain_type: string | null;
   remarks: string | null;
   created_at: string;
@@ -91,11 +84,8 @@ export interface InfrastructureCostRow {
   others_cost_rm: number | null;
   cost_less_contribution_rm: number | null;
   analysis_less_contrib_rm_sqft: number | null;
-  development_type_id: number | null;
   development_type: string | null;
-  soil_type_id: number | null;
   soil_type: string | null;
-  terrain_type_id: number | null;
   terrain_type: string | null;
   remarks: string | null;
   created_at: string;
