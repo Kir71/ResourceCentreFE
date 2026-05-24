@@ -90,8 +90,8 @@ const DashboardPage = () => {
   return (
     <div className="p-4 max-w-7xl mx-auto">
       {/* Welcome Header */}
-      <div className="py-4 text-center mb-6">
-        <h1 className="font-bold text-2xl uppercase">
+      <div className="py-4 text-left mb-6">
+        <h1 className="font-bold text-2xl">
           {getUserProfileInfo?.[0]?.username &&
             `Welcome Back, ${getUserProfileInfo[0].username}`}
           <span
