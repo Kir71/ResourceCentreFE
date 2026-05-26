@@ -123,11 +123,9 @@ export function Header({ title }: HeaderProps) {
   const handleModuleClick = async (module: AllowedModule) => {
     if (appLinkBusy !== null) return;
     const SSOToken = storage.getItem('sso_token') as string;
-    const decodedToken = decodeJWT(SSOToken);
-    const sso_user_id = decodedToken?.userId;
-    const sso_username = decodedToken?.username;
+    const decoded = decodeJWT(SSOToken);
 
-    if (!sso_user_id || !sso_username) {
+    if (!decoded?.userId || !decoded?.username) {
       alert('Unable to authenticate. Please refresh and try again.');
       return;
     }
@@ -135,10 +133,10 @@ export function Header({ title }: HeaderProps) {
     setAppLinkBusy(module.module_id);
     try {
       const result = await getAccessTokenByApp(
-        sso_username,
+        decoded.username,
         module.module_name,
         module.module_id,
-        sso_user_id
+        decoded.userId
       );
 
       if (result.status !== 'error') {
