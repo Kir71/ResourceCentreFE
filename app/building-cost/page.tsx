@@ -25,11 +25,11 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { Building2, Loader2, X, Search, ChevronDown, Download } from 'lucide-react';
+import { Building2, Loader2, X, Filter, ChevronDown, Download, FileDown, Columns3 } from 'lucide-react';
 import { useRcStore, type BuildingCostRow } from '@/store/rc/rcStore';
-import TablePagination from '@/components/rc/TablePagination';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 
 const formatRM = (value: number | string | null | undefined) =>
   value != null && value !== ''
@@ -291,6 +291,63 @@ export default function BuildingCostPage() {
     setCurrentPage(1);
   };
 
+  const renderPermissionStylePager = (position: 'header' | 'footer' = 'header') => (
+    <div className="flex items-center justify-between border-t border-slate-200 px-6 py-3">
+      {position === 'header' ? (
+        <button
+          onClick={handleExport}
+          disabled={filteredData.length === 0 || exportingWorkbook || buildingCostLoading}
+          className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          title="Export CSV"
+        >
+          <FileDown className="h-4 w-4" />
+        </button>
+      ) : (
+        <div />
+      )}
+      <div className="flex items-center gap-4">
+        <span className="text-xs text-slate-600 font-medium">
+          {filteredData.length === 0 ? '0 items' : `${(currentPage - 1) * currentLimit + 1}–${Math.min(currentPage * currentLimit, filteredData.length)} of ${filteredData.length}`}
+        </span>
+        <select
+          value={currentLimit}
+          onChange={(e) => handleLimitChange(Number(e.target.value))}
+          className="px-3 py-1 text-xs font-medium border border-slate-200 rounded text-slate-600 bg-white hover:bg-slate-50 transition-colors"
+        >
+          {[5, 10, 15, 20, 50].map((n) => <option key={n} value={n}>{n} per page</option>)}
+        </select>
+        <div className="flex items-center gap-2">
+          <button onClick={() => handlePageChange(Math.max(1, currentPage - 1))} disabled={currentPage === 1}
+            className="px-3 py-1 text-xs font-medium border border-slate-200 rounded text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+            Previous
+          </button>
+          <div className="flex items-center gap-1">
+            {Array.from({ length: pagination.totalPages }, (_, i) => i + 1).map((page) => (
+              <button key={page} onClick={() => handlePageChange(page)}
+                className={cn("px-2 py-1 text-xs font-medium border rounded transition-colors",
+                  currentPage === page ? "bg-[#0f5dca] text-white border-[#0f5dca]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
+                {page}
+              </button>
+            ))}
+          </div>
+          <button onClick={() => handlePageChange(Math.min(pagination.totalPages, currentPage + 1))} disabled={currentPage === pagination.totalPages}
+            className="px-3 py-1 text-xs font-medium border border-slate-200 rounded text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+            Next
+          </button>
+        </div>
+        {position === 'header' && (
+          <button
+            type="button"
+            className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded transition-colors"
+            title="Column settings"
+          >
+            <Columns3 className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
   const handleExport = async () => {
     if (!filteredData || filteredData.length === 0) {
       toast.error('No data available to export');
@@ -391,7 +448,7 @@ export default function BuildingCostPage() {
           <Button
             variant="outline"
             role="combobox"
-            className={`w-full justify-between font-normal ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+            className={`h-10 w-full justify-between font-normal ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
             disabled={disabled}
           >
             <span className="truncate">
@@ -469,11 +526,11 @@ export default function BuildingCostPage() {
       </div>
 
       {/* Search Area */}
-      <Card className="mb-6">
-        <CardHeader className="pb-3">
+      <Card className="mb-6 border border-slate-200 bg-white shadow-sm">
+        <CardHeader className="pb-4">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Search className="h-5 w-5" />
+            <CardTitle className="text-base font-semibold text-slate-900 flex items-center gap-2">
+              <Filter className="h-4 w-4" />
               Search Filters
             </CardTitle>
             {hasActiveFilters && (
@@ -490,7 +547,7 @@ export default function BuildingCostPage() {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
             {/* Year - Multi-select */}
             <MultiSelectPopover
               label="Year"
@@ -548,6 +605,7 @@ export default function BuildingCostPage() {
                 placeholder="Search roof type..."
                 value={searchFilters.roof}
                 onChange={(e) => handleFilterChange('roof', e.target.value)}
+                className="h-10"
               />
             </div>
 
@@ -559,6 +617,7 @@ export default function BuildingCostPage() {
                 placeholder="Search ceiling type..."
                 value={searchFilters.ceiling}
                 onChange={(e) => handleFilterChange('ceiling', e.target.value)}
+                className="h-10"
               />
             </div>
 
@@ -570,6 +629,7 @@ export default function BuildingCostPage() {
                 placeholder="Search wall type..."
                 value={searchFilters.wall}
                 onChange={(e) => handleFilterChange('wall', e.target.value)}
+                className="h-10"
               />
             </div>
 
@@ -581,6 +641,7 @@ export default function BuildingCostPage() {
                 placeholder="Search flooring type..."
                 value={searchFilters.flooring}
                 onChange={(e) => handleFilterChange('flooring', e.target.value)}
+                className="h-10"
               />
             </div>
           </div>
@@ -686,18 +747,18 @@ export default function BuildingCostPage() {
             <div className="flex justify-center items-center py-12">
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
-          ) : buildingCostError ? (
-            <div className="text-center py-12 text-red-500">
-              {buildingCostError}
-            </div>
-          ) : paginatedData.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
-              {hasActiveFilters
-                ? 'No data found matching the filters'
-                : 'No data found'}
-            </div>
           ) : (
             <>
+              {renderPermissionStylePager('header')}
+
+
+              {buildingCostError ? (
+                <div className="text-center py-12 text-red-500">{buildingCostError}</div>
+              ) : paginatedData.length === 0 ? (
+                <div className="text-center py-12 text-muted-foreground">
+                  {hasActiveFilters ? 'No data found matching the filters' : 'No data found'}
+                </div>
+              ) : (
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
@@ -796,13 +857,9 @@ export default function BuildingCostPage() {
                   </TableBody>
                 </Table>
               </div>
+              )}
 
-              {/* Pagination */}
-              <TablePagination
-                pagination={pagination}
-                onPageChange={handlePageChange}
-                onLimitChange={handleLimitChange}
-              />
+              {renderPermissionStylePager('footer')}
             </>
           )}
         </CardContent>

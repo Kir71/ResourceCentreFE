@@ -25,10 +25,10 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { Tractor, Loader2, X, Search, ChevronDown, Download } from 'lucide-react';
+import { Tractor, Loader2, X, Filter, ChevronDown, Download, FileDown, Columns3 } from 'lucide-react';
 import { useRcStore, type EarthworksCostRow } from '@/store/rc/rcStore';
-import TablePagination from '@/components/rc/TablePagination';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
 const formatRM = (value: number | string | null | undefined) =>
@@ -203,7 +203,7 @@ export default function EarthworksPage() {
   // Calculate pagination info
   const pagination = useMemo(() => {
     const totalItems = filteredData.length;
-    const totalPages = Math.ceil(totalItems / currentLimit);
+    const totalPages = Math.max(1, Math.ceil(totalItems / currentLimit));
     return {
       page: currentPage,
       limit: currentLimit,
@@ -270,6 +270,80 @@ export default function EarthworksPage() {
     setCurrentLimit(limit);
     setCurrentPage(1);
   };
+
+  const renderPermissionStylePager = (position: 'header' | 'footer' = 'header') => (
+    <div className="flex items-center justify-between border-t border-slate-200 px-6 py-3">
+      {position === 'header' ? (
+        <button
+          onClick={handleExport}
+          disabled={filteredData.length === 0 || exportingWorkbook || earthworksCostLoading}
+          className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          title="Export CSV"
+        >
+          <FileDown className="h-4 w-4" />
+        </button>
+      ) : (
+        <div />
+      )}
+      <div className="flex items-center gap-4">
+        <span className="text-xs text-slate-600 font-medium">
+          {filteredData.length === 0
+            ? '0 items'
+            : `${(currentPage - 1) * currentLimit + 1}–${Math.min(currentPage * currentLimit, filteredData.length)} of ${filteredData.length}`}
+        </span>
+        <select
+          value={currentLimit}
+          onChange={(e) => handleLimitChange(Number(e.target.value))}
+          className="px-3 py-1 text-xs font-medium border border-slate-200 rounded text-slate-600 bg-white hover:bg-slate-50 transition-colors"
+        >
+          {[5, 10, 15, 20, 50].map((n) => (
+            <option key={n} value={n}>{n} per page</option>
+          ))}
+        </select>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => handlePageChange(Math.max(1, currentPage - 1))}
+            disabled={currentPage === 1}
+            className="px-3 py-1 text-xs font-medium border border-slate-200 rounded text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            Previous
+          </button>
+          <div className="flex items-center gap-1">
+            {Array.from({ length: pagination.totalPages }, (_, i) => i + 1).map((page) => (
+              <button
+                key={page}
+                onClick={() => handlePageChange(page)}
+                className={cn(
+                  'px-2 py-1 text-xs font-medium border rounded transition-colors',
+                  currentPage === page
+                    ? 'bg-[#0f5dca] text-white border-[#0f5dca]'
+                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                )}
+              >
+                {page}
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={() => handlePageChange(Math.min(pagination.totalPages, currentPage + 1))}
+            disabled={currentPage === pagination.totalPages}
+            className="px-3 py-1 text-xs font-medium border border-slate-200 rounded text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            Next
+          </button>
+        </div>
+        {position === 'header' && (
+          <button
+            type="button"
+            className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded transition-colors"
+            title="Column settings"
+          >
+            <Columns3 className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
 
   const handleExport = async () => {
     if (!filteredData || filteredData.length === 0) {
@@ -364,7 +438,7 @@ export default function EarthworksPage() {
           <Button
             variant="outline"
             role="combobox"
-            className={`w-full justify-between font-normal ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+            className={`h-10 w-full justify-between font-normal ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
             disabled={disabled}
           >
             <span className="truncate">
@@ -442,11 +516,11 @@ export default function EarthworksPage() {
       </div>
 
       {/* Search Area */}
-      <Card className="mb-6">
-        <CardHeader className="pb-3">
+      <Card className="mb-6 border border-slate-200 bg-white shadow-sm">
+        <CardHeader className="pb-4">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Search className="h-5 w-5" />
+            <CardTitle className="text-base font-semibold text-slate-900 flex items-center gap-2">
+              <Filter className="h-4 w-4" />
               Search Filters
             </CardTitle>
             {hasActiveFilters && (
@@ -463,7 +537,7 @@ export default function EarthworksPage() {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
             {/* Year - Multi-select */}
             <MultiSelectPopover
               label="Year"
@@ -521,6 +595,7 @@ export default function EarthworksPage() {
                 placeholder="Search soil type..."
                 value={searchFilters.soilType}
                 onChange={(e) => handleFilterChange('soilType', e.target.value)}
+                className="h-10"
               />
             </div>
 
@@ -532,6 +607,7 @@ export default function EarthworksPage() {
                 placeholder="Search terrain..."
                 value={searchFilters.terrain}
                 onChange={(e) => handleFilterChange('terrain', e.target.value)}
+                className="h-10"
               />
             </div>
           </div>
@@ -604,14 +680,6 @@ export default function EarthworksPage() {
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
             <CardTitle className="text-lg">Earthworks Cost Data</CardTitle>
-            {!earthworksCostLoading && (
-              <span className="text-sm text-muted-foreground">
-                Showing {paginatedData.length} of {filteredData.length} records
-                {hasActiveFilters && (
-                  <span className="ml-1">(filtered from {earthworksCosts.length} total)</span>
-                )}
-              </span>
-            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -619,112 +687,206 @@ export default function EarthworksPage() {
             <div className="flex justify-center items-center py-12">
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
-          ) : earthworksCostError ? (
-            <div className="text-center py-12 text-red-500">
-              {earthworksCostError}
-            </div>
-          ) : paginatedData.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
-              {hasActiveFilters
-                ? 'No data found matching the filters'
-                : 'No data found'}
-            </div>
           ) : (
             <>
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-muted/50">
-                      <TableHead className="text-center w-[50px]">No.</TableHead>
-                      <TableHead className="min-w-[80px]">Year</TableHead>
-                      <TableHead className="min-w-[120px]">State</TableHead>
-                      <TableHead className="min-w-[120px]">District</TableHead>
-                      <TableHead className="text-right">Earthworks Cost</TableHead>
-                      <TableHead className="text-right">Land Area (Ha)</TableHead>
-                      <TableHead className="text-right">Land Area (ft²)</TableHead>
-                      <TableHead className="text-right">No. of Units</TableHead>
-                      <TableHead className="text-right">RM/Ha</TableHead>
-                      <TableHead className="text-right">RM/ft²</TableHead>
-                      <TableHead className="text-right">RM/Unit</TableHead>
-                      <TableHead className="min-w-[150px]">Development Type</TableHead>
-                      <TableHead className="min-w-[140px]">Soil Type</TableHead>
-                      <TableHead className="min-w-[130px]">Terrain</TableHead>
-                      <TableHead className="min-w-[200px]">Remarks</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {paginatedData.map((row, index) => (
-                      <TableRow key={row.id} className="hover:bg-muted/30">
-                        <TableCell className="text-center font-medium">
-                          {(currentPage - 1) * currentLimit + index + 1}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline">{row.year}</Badge>
-                        </TableCell>
-                        <TableCell className="font-medium">
-                          {row.state_name}
-                        </TableCell>
-                        <TableCell>{row.district_name}</TableCell>
-                        <TableCell className="text-right font-medium">
-                          {formatRM(row.earthworks_cost_rm)}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {formatNumber(row.land_area_ha)}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {formatNumber(row.land_area_sqft)}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {row.num_units?.toLocaleString() || '-'}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {formatNumber(row.analysis_rm_per_ha)}
-                        </TableCell>
-                        <TableCell className="text-right text-amber-600 font-medium">
-                          {formatNumber(row.analysis_rm_per_sqft)}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {formatNumber(row.analysis_rm_per_unit)}
-                        </TableCell>
-                        <TableCell>
-                          {row.development_type ? (
-                            <TooltipProvider>
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <Badge variant="secondary" className="cursor-default max-w-[140px] truncate block">
-                                    {row.development_type}
-                                  </Badge>
-                                </TooltipTrigger>
-                                <TooltipContent side="top" className="max-w-[300px]">
-                                  <p className="break-words">{row.development_type}</p>
-                                </TooltipContent>
-                              </Tooltip>
-                            </TooltipProvider>
-                          ) : (
-                            '-'
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <TruncatedCell value={row.soil_type} maxWidth="max-w-[140px]" />
-                        </TableCell>
-                        <TableCell>
-                          <TruncatedCell value={row.terrain_type} maxWidth="max-w-[130px]" />
-                        </TableCell>
-                        <TableCell>
-                          <TruncatedCell value={row.remarks} maxWidth="max-w-[200px]" />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+              {renderPermissionStylePager('header')}
 
-              {/* Pagination */}
-              <TablePagination
-                pagination={pagination}
-                onPageChange={handlePageChange}
-                onLimitChange={handleLimitChange}
-              />
+              {/* Table column headers + inline filters (permissions-style, adapted to earthworks) */}
+              {/* <div className="flex items-center px-6 py-3 bg-slate-50 border-t border-slate-200 border-b border-slate-200 gap-3">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 w-8">#</span>
+
+                <div className="w-20 flex-shrink-0">
+                  <input
+                    type="text"
+                    placeholder="Year"
+                    value={searchFilters.years[0] ?? ''}
+                    onChange={(e) =>
+                      handleFilterChange(
+                        'years',
+                        e.target.value ? [e.target.value] : []
+                      )
+                    }
+                    className="w-full px-2 py-1 text-xs border border-slate-300 rounded placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0f5dca] focus:border-transparent"
+                  />
+                </div>
+
+                <div className="w-28 flex-shrink-0">
+                  <input
+                    type="text"
+                    placeholder="State"
+                    value={searchFilters.states[0] ?? ''}
+                    onChange={(e) =>
+                      handleFilterChange(
+                        'states',
+                        e.target.value ? [e.target.value] : []
+                      )
+                    }
+                    className="w-full px-2 py-1 text-xs border border-slate-300 rounded placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0f5dca] focus:border-transparent"
+                  />
+                </div>
+
+                <div className="w-28 flex-shrink-0">
+                  <input
+                    type="text"
+                    placeholder="District"
+                    value={searchFilters.districts[0] ?? ''}
+                    onChange={(e) =>
+                      handleFilterChange(
+                        'districts',
+                        e.target.value ? [e.target.value] : []
+                      )
+                    }
+                    className="w-full px-2 py-1 text-xs border border-slate-300 rounded placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0f5dca] focus:border-transparent"
+                  />
+                </div>
+
+                <span className="w-24 text-[11px] font-semibold uppercase tracking-wider text-slate-500 text-right">Cost</span>
+                <span className="w-20 text-[11px] font-semibold uppercase tracking-wider text-slate-500 text-right">Area (Ha)</span>
+                <span className="w-24 text-[11px] font-semibold uppercase tracking-wider text-slate-500 text-right">Area (ft²)</span>
+                <span className="w-20 text-[11px] font-semibold uppercase tracking-wider text-slate-500 text-right">Units</span>
+                <span className="w-20 text-[11px] font-semibold uppercase tracking-wider text-slate-500 text-right">RM/Ha</span>
+                <span className="w-20 text-[11px] font-semibold uppercase tracking-wider text-slate-500 text-right">RM/ft²</span>
+                <span className="w-20 text-[11px] font-semibold uppercase tracking-wider text-slate-500 text-right">RM/Unit</span>
+
+                <div className="w-32 flex-shrink-0">
+                  <input
+                    type="text"
+                    placeholder="Development"
+                    value={searchFilters.developmentTypes[0] ?? ''}
+                    onChange={(e) =>
+                      handleFilterChange(
+                        'developmentTypes',
+                        e.target.value ? [e.target.value] : []
+                      )
+                    }
+                    className="w-full px-2 py-1 text-xs border border-slate-300 rounded placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0f5dca] focus:border-transparent"
+                  />
+                </div>
+
+                <div className="w-28 flex-shrink-0">
+                  <input
+                    type="text"
+                    placeholder="Soil"
+                    value={searchFilters.soilType}
+                    onChange={(e) => handleFilterChange('soilType', e.target.value)}
+                    className="w-full px-2 py-1 text-xs border border-slate-300 rounded placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0f5dca] focus:border-transparent"
+                  />
+                </div>
+
+                <div className="w-24 flex-shrink-0">
+                  <input
+                    type="text"
+                    placeholder="Terrain"
+                    value={searchFilters.terrain}
+                    onChange={(e) => handleFilterChange('terrain', e.target.value)}
+                    className="w-full px-2 py-1 text-xs border border-slate-300 rounded placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0f5dca] focus:border-transparent"
+                  />
+                </div>
+
+                <span className="w-24 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Remarks</span>
+              </div> */}
+
+              {earthworksCostError ? (
+                <div className="text-center py-12 text-red-500">
+                  {earthworksCostError}
+                </div>
+              ) : paginatedData.length === 0 ? (
+                <div className="text-center py-12 text-muted-foreground">
+                  {hasActiveFilters
+                    ? 'No data found matching the filters'
+                    : 'No data found'}
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/50">
+                        <TableHead className="text-center w-[50px]">No.</TableHead>
+                        <TableHead className="min-w-[80px]">Year</TableHead>
+                        <TableHead className="min-w-[120px]">State</TableHead>
+                        <TableHead className="min-w-[120px]">District</TableHead>
+                        <TableHead className="text-right">Earthworks Cost</TableHead>
+                        <TableHead className="text-right">Land Area (Ha)</TableHead>
+                        <TableHead className="text-right">Land Area (ft²)</TableHead>
+                        <TableHead className="text-right">No. of Units</TableHead>
+                        <TableHead className="text-right">RM/Ha</TableHead>
+                        <TableHead className="text-right">RM/ft²</TableHead>
+                        <TableHead className="text-right">RM/Unit</TableHead>
+                        <TableHead className="min-w-[150px]">Development Type</TableHead>
+                        <TableHead className="min-w-[140px]">Soil Type</TableHead>
+                        <TableHead className="min-w-[130px]">Terrain</TableHead>
+                        <TableHead className="min-w-[200px]">Remarks</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {paginatedData.map((row, index) => (
+                        <TableRow key={row.id} className="hover:bg-muted/30">
+                          <TableCell className="text-center font-medium">
+                            {(currentPage - 1) * currentLimit + index + 1}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline">{row.year}</Badge>
+                          </TableCell>
+                          <TableCell className="font-medium">
+                            {row.state_name}
+                          </TableCell>
+                          <TableCell>{row.district_name}</TableCell>
+                          <TableCell className="text-right font-medium">
+                            {formatRM(row.earthworks_cost_rm)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {formatNumber(row.land_area_ha)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {formatNumber(row.land_area_sqft)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {row.num_units?.toLocaleString() || '-'}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {formatNumber(row.analysis_rm_per_ha)}
+                          </TableCell>
+                          <TableCell className="text-right text-amber-600 font-medium">
+                            {formatNumber(row.analysis_rm_per_sqft)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {formatNumber(row.analysis_rm_per_unit)}
+                          </TableCell>
+                          <TableCell>
+                            {row.development_type ? (
+                              <TooltipProvider>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <Badge variant="secondary" className="cursor-default max-w-[140px] truncate block">
+                                      {row.development_type}
+                                    </Badge>
+                                  </TooltipTrigger>
+                                  <TooltipContent side="top" className="max-w-[300px]">
+                                    <p className="break-words">{row.development_type}</p>
+                                  </TooltipContent>
+                                </Tooltip>
+                              </TooltipProvider>
+                            ) : (
+                              '-'
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <TruncatedCell value={row.soil_type} maxWidth="max-w-[140px]" />
+                          </TableCell>
+                          <TableCell>
+                            <TruncatedCell value={row.terrain_type} maxWidth="max-w-[130px]" />
+                          </TableCell>
+                          <TableCell>
+                            <TruncatedCell value={row.remarks} maxWidth="max-w-[200px]" />
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+
+              {renderPermissionStylePager('footer')}
             </>
           )}
         </CardContent>

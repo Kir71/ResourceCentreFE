@@ -1,6 +1,5 @@
 'use client';
 
-import { Button } from '@/components/ui/button';
 import {
   Select,
   SelectContent,
@@ -8,7 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import type { Pagination as PaginationType } from '@/store/rc/rcStore';
 
 interface TablePaginationProps {
@@ -30,77 +29,51 @@ export default function TablePagination({
   const endItem = Math.min(page * limit, total);
 
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 py-4">
-      {/* Results info */}
-      <div className="text-sm text-muted-foreground">
-        Showing {startItem} to {endItem} of {total.toLocaleString()} results
-      </div>
+    <div className="flex items-center justify-end gap-4">
+      <span className="text-xs text-slate-600 font-medium">
+        {total === 0 ? '0 items' : `${startItem}–${endItem} of ${total}`}
+      </span>
 
-      <div className="flex items-center gap-4">
-        {/* Rows per page */}
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-muted-foreground">Rows per page:</span>
-          <Select
-            value={limit.toString()}
-            onValueChange={(value) => onLimitChange(parseInt(value))}
-          >
-            <SelectTrigger className="w-[70px] h-8">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {[10, 25, 50, 100].map((size) => (
-                <SelectItem key={size} value={size.toString()}>
-                  {size}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+      <Select
+        value={limit.toString()}
+        onValueChange={(value) => onLimitChange(parseInt(value, 10))}
+      >
+        <SelectTrigger className="h-8 w-[112px] px-3 py-1 text-xs font-medium border border-slate-200 rounded text-slate-600 bg-white hover:bg-slate-50 transition-colors">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {[10, 25, 50, 100].map((size) => (
+            <SelectItem key={size} value={size.toString()}>
+              {size} per page
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
 
-        {/* Page info */}
-        <div className="text-sm text-muted-foreground">
-          Page {page} of {totalPages}
-        </div>
-
-        {/* Navigation buttons */}
-        <div className="flex items-center gap-1">
-          <Button
-            variant="outline"
-            size="icon"
-            className="h-8 w-8"
-            onClick={() => onPageChange(1)}
-            disabled={page === 1}
-          >
-            <ChevronsLeft className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            className="h-8 w-8"
-            onClick={() => onPageChange(page - 1)}
-            disabled={page === 1}
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            className="h-8 w-8"
-            onClick={() => onPageChange(page + 1)}
-            disabled={page === totalPages}
-          >
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            className="h-8 w-8"
-            onClick={() => onPageChange(totalPages)}
-            disabled={page === totalPages}
-          >
-            <ChevronsRight className="h-4 w-4" />
-          </Button>
-        </div>
+      <div className="flex items-center gap-2">
+        <button
+          onClick={() => onPageChange(Math.max(1, page - 1))}
+          disabled={page === 1}
+          className="px-3 py-1 text-xs font-medium border border-slate-200 rounded text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        >
+          Previous
+        </button>
+        <button
+          onClick={() => onPageChange(page)}
+          className={cn(
+            'px-2 py-1 text-xs font-medium border rounded transition-colors',
+            'bg-[#0f5dca] text-white border-[#0f5dca]'
+          )}
+        >
+          {page}
+        </button>
+        <button
+          onClick={() => onPageChange(Math.min(totalPages, page + 1))}
+          disabled={page === totalPages}
+          className="px-3 py-1 text-xs font-medium border border-slate-200 rounded text-slate-600 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        >
+          Next
+        </button>
       </div>
     </div>
   );
