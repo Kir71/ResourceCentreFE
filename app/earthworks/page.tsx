@@ -25,10 +25,11 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { Tractor, Loader2, X, Search, ChevronDown } from 'lucide-react';
-import { useRcStore } from '@/store/rc/rcStore';
+import { Tractor, Loader2, X, Search, ChevronDown, Download } from 'lucide-react';
+import { useRcStore, type EarthworksCostRow } from '@/store/rc/rcStore';
 import TablePagination from '@/components/rc/TablePagination';
 import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
 
 const formatRM = (value: number | string | null | undefined) =>
   value != null && value !== ''
@@ -95,6 +96,7 @@ export default function EarthworksPage() {
   const [searchFilters, setSearchFilters] = useState<SearchFilters>(initialFilters);
   const [currentPage, setCurrentPage] = useState(1);
   const [currentLimit, setCurrentLimit] = useState(50);
+  const [exportingWorkbook, setExportingWorkbook] = useState(false);
 
   // Popover states
   const [yearPopoverOpen, setYearPopoverOpen] = useState(false);
@@ -117,22 +119,25 @@ export default function EarthworksPage() {
       };
     }
 
-    const getUniqueValues = (key: string) => {
-      const values = earthworksCosts
-        .map((row: any) => row[key])
-        .filter((value: any) => value != null && value !== '')
-        .filter((value: any, index: number, self: any[]) => self.indexOf(value) === index)
-        .sort((a: any, b: any) => {
-          if (typeof a === 'number') return a - b;
-          return String(a).localeCompare(String(b));
-        });
-      return values;
-    };
+    const getUniqueNumbers = (selector: (row: EarthworksCostRow) => number) =>
+      earthworksCosts
+        .map(selector)
+        .filter((value, index, self) => self.indexOf(value) === index)
+        .sort((a, b) => a - b);
+
+    const getUniqueStrings = (
+      selector: (row: EarthworksCostRow) => string | null
+    ) =>
+      earthworksCosts
+        .map(selector)
+        .filter((value): value is string => value != null && value !== '')
+        .filter((value, index, self) => self.indexOf(value) === index)
+        .sort((a, b) => a.localeCompare(b));
 
     return {
-      years: getUniqueValues('year'),
-      states: getUniqueValues('state_name'),
-      developmentTypes: getUniqueValues('development_type'),
+      years: getUniqueNumbers((row) => row.year),
+      states: getUniqueStrings((row) => row.state_name),
+      developmentTypes: getUniqueStrings((row) => row.development_type),
     };
   }, [earthworksCosts]);
 
@@ -145,13 +150,13 @@ export default function EarthworksPage() {
     // If no states selected, show all districts
     // If states selected, show districts from those states only
     const filteredCosts = searchFilters.states.length > 0
-      ? earthworksCosts.filter((row: any) => searchFilters.states.includes(row.state_name))
+      ? earthworksCosts.filter((row) => searchFilters.states.includes(row.state_name))
       : earthworksCosts;
 
     const districts = filteredCosts
-      .map((row: any) => row.district_name)
-      .filter((value: any) => value != null && value !== '')
-      .filter((value: any, index: number, self: any[]) => self.indexOf(value) === index)
+      .map((row) => row.district_name)
+      .filter((value): value is string => value != null && value !== '')
+      .filter((value, index, self) => self.indexOf(value) === index)
       .sort((a: string, b: string) => a.localeCompare(b));
 
     return districts;
@@ -213,8 +218,8 @@ export default function EarthworksPage() {
       // Reset districts when states change
       if (key === 'states') {
         const validDistricts = earthworksCosts
-          .filter((row: any) => (value as string[]).length === 0 || (value as string[]).includes(row.state_name))
-          .map((row: any) => row.district_name);
+          .filter((row) => (value as string[]).length === 0 || (value as string[]).includes(row.state_name))
+          .map((row) => row.district_name);
         newFilters.districts = prev.districts.filter((d) => validDistricts.includes(d));
       }
       return newFilters;
@@ -234,8 +239,8 @@ export default function EarthworksPage() {
       // Reset districts when states change
       if (key === 'states') {
         const validDistricts = earthworksCosts
-          .filter((row: any) => newValues.length === 0 || newValues.includes(row.state_name))
-          .map((row: any) => row.district_name);
+          .filter((row) => newValues.length === 0 || newValues.includes(row.state_name))
+          .map((row) => row.district_name);
         newFilters.districts = prev.districts.filter((d) => validDistricts.includes(d));
       }
 
@@ -264,6 +269,68 @@ export default function EarthworksPage() {
   const handleLimitChange = (limit: number) => {
     setCurrentLimit(limit);
     setCurrentPage(1);
+  };
+
+  const handleExport = async () => {
+    if (!filteredData || filteredData.length === 0) {
+      toast.error('No data available to export');
+      return;
+    }
+
+    setExportingWorkbook(true);
+    try {
+      const rows = filteredData.map((row, index) => ({
+        No: index + 1,
+        Year: row.year ?? '-',
+        State: row.state_name ?? '-',
+        District: row.district_name ?? '-',
+        'Earthworks Cost (RM)': row.earthworks_cost_rm ?? '-',
+        'Land Area (Ha)': row.land_area_ha ?? '-',
+        'Land Area (ft²)': row.land_area_sqft ?? '-',
+        'No. of Units': row.num_units ?? '-',
+        'RM/Ha': row.analysis_rm_per_ha ?? '-',
+        'RM/ft²': row.analysis_rm_per_sqft ?? '-',
+        'RM/Unit': row.analysis_rm_per_unit ?? '-',
+        'Development Type': row.development_type ?? '-',
+        'Soil Type': row.soil_type ?? '-',
+        Terrain: row.terrain_type ?? '-',
+        Remarks: row.remarks ?? '-',
+      }));
+
+      const headers = Object.keys(rows[0]);
+      const csv = [
+        headers.join(','),
+        ...rows.map((entry) =>
+          headers
+            .map((header) => {
+              const value = entry[header as keyof typeof entry];
+              const text = String(value ?? '');
+              if (text.includes(',') || text.includes('"') || text.includes('\n')) {
+                return `"${text.replace(/"/g, '""')}"`;
+              }
+              return text;
+            })
+            .join(',')
+        ),
+      ].join('\n');
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `earthworks_report_${new Date().toISOString().slice(0, 10)}.csv`;
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      toast.success('Report exported successfully');
+    } catch (exportError) {
+      toast.error(
+        exportError instanceof Error ? exportError.message : 'Failed to export report'
+      );
+    } finally {
+      setExportingWorkbook(false);
+    }
   };
 
   // Reusable Multi-Select Popover Component
@@ -361,6 +428,16 @@ export default function EarthworksPage() {
               Table 2: Site Preparation and Earthworks Cost Analysis
             </p>
           </div>
+        </div>
+        <div className="flex items-center">
+          <Button
+            variant="outline"
+            onClick={handleExport}
+            disabled={filteredData.length === 0 || exportingWorkbook || earthworksCostLoading}
+          >
+            <Download className="mr-2 h-4 w-4" />
+            {exportingWorkbook ? 'Exporting...' : 'Export Excel'}
+          </Button>
         </div>
       </div>
 

@@ -25,10 +25,11 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { Building2, Loader2, X, Search, ChevronDown } from 'lucide-react';
-import { useRcStore } from '@/store/rc/rcStore';
+import { Building2, Loader2, X, Search, ChevronDown, Download } from 'lucide-react';
+import { useRcStore, type BuildingCostRow } from '@/store/rc/rcStore';
 import TablePagination from '@/components/rc/TablePagination';
 import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
 
 const formatRM = (value: number | string | null | undefined) =>
   value != null && value !== ''
@@ -102,6 +103,7 @@ export default function BuildingCostPage() {
   const [searchFilters, setSearchFilters] = useState<SearchFilters>(initialFilters);
   const [currentPage, setCurrentPage] = useState(1);
   const [currentLimit, setCurrentLimit] = useState(50);
+  const [exportingWorkbook, setExportingWorkbook] = useState(false);
   
   // Popover states
   const [yearPopoverOpen, setYearPopoverOpen] = useState(false);
@@ -124,22 +126,25 @@ export default function BuildingCostPage() {
       };
     }
 
-    const getUniqueValues = (key: string) => {
-      const values = buildingCosts
-        .map((row: any) => row[key])
-        .filter((value: any) => value != null && value !== '')
-        .filter((value: any, index: number, self: any[]) => self.indexOf(value) === index)
-        .sort((a: any, b: any) => {
-          if (typeof a === 'number') return a - b;
-          return String(a).localeCompare(String(b));
-        });
-      return values;
-    };
+    const getUniqueNumbers = (selector: (row: BuildingCostRow) => number) =>
+      buildingCosts
+        .map(selector)
+        .filter((value, index, self) => self.indexOf(value) === index)
+        .sort((a, b) => a - b);
+
+    const getUniqueStrings = (
+      selector: (row: BuildingCostRow) => string | null
+    ) =>
+      buildingCosts
+        .map(selector)
+        .filter((value): value is string => value != null && value !== '')
+        .filter((value, index, self) => self.indexOf(value) === index)
+        .sort((a, b) => a.localeCompare(b));
 
     return {
-      years: getUniqueValues('year'),
-      states: getUniqueValues('state_name'),
-      buildingTypes: getUniqueValues('building_type'),
+      years: getUniqueNumbers((row) => row.year),
+      states: getUniqueStrings((row) => row.state_name),
+      buildingTypes: getUniqueStrings((row) => row.building_type),
     };
   }, [buildingCosts]);
 
@@ -152,13 +157,13 @@ export default function BuildingCostPage() {
     // If no states selected, show all districts
     // If states selected, show districts from those states only
     const filteredCosts = searchFilters.states.length > 0
-      ? buildingCosts.filter((row: any) => searchFilters.states.includes(row.state_name))
+      ? buildingCosts.filter((row) => searchFilters.states.includes(row.state_name))
       : buildingCosts;
 
     const districts = filteredCosts
-      .map((row: any) => row.district_name)
-      .filter((value: any) => value != null && value !== '')
-      .filter((value: any, index: number, self: any[]) => self.indexOf(value) === index)
+      .map((row) => row.district_name)
+      .filter((value): value is string => value != null && value !== '')
+      .filter((value, index, self) => self.indexOf(value) === index)
       .sort((a: string, b: string) => a.localeCompare(b));
 
     return districts;
@@ -231,8 +236,8 @@ export default function BuildingCostPage() {
       if (key === 'states') {
         // Remove any selected districts that are no longer valid
         const validDistricts = buildingCosts
-          .filter((row: any) => (value as string[]).length === 0 || (value as string[]).includes(row.state_name))
-          .map((row: any) => row.district_name);
+          .filter((row) => (value as string[]).length === 0 || (value as string[]).includes(row.state_name))
+          .map((row) => row.district_name);
         newFilters.districts = prev.districts.filter((d) => validDistricts.includes(d));
       }
       return newFilters;
@@ -252,8 +257,8 @@ export default function BuildingCostPage() {
       // Reset districts when states change
       if (key === 'states') {
         const validDistricts = buildingCosts
-          .filter((row: any) => newValues.length === 0 || newValues.includes(row.state_name))
-          .map((row: any) => row.district_name);
+          .filter((row) => newValues.length === 0 || newValues.includes(row.state_name))
+          .map((row) => row.district_name);
         newFilters.districts = prev.districts.filter((d) => validDistricts.includes(d));
       }
       
@@ -284,6 +289,75 @@ export default function BuildingCostPage() {
   const handleLimitChange = (limit: number) => {
     setCurrentLimit(limit);
     setCurrentPage(1);
+  };
+
+  const handleExport = async () => {
+    if (!filteredData || filteredData.length === 0) {
+      toast.error('No data available to export');
+      return;
+    }
+
+    setExportingWorkbook(true);
+    try {
+      const rows = filteredData.map((row, index) => ({
+        No: index + 1,
+        Year: row.year ?? '-',
+        State: row.state_name ?? '-',
+        District: row.district_name ?? '-',
+        'Building Cost (RM)': row.building_cost_rm ?? '-',
+        'Floor Area (m²)': row.floor_area_sqm ?? '-',
+        'Floor Area (ft²)': row.floor_area_sqft ?? '-',
+        Category: row.category ?? '-',
+        'RM/m²': row.analysis_rm_per_sqm ?? '-',
+        'RM/ft²': row.analysis_rm_per_sqft ?? '-',
+        'M&E Cost (RM)': row.me_cost_rm ?? '-',
+        'M&E Percentage': row.me_percentage ?? '-',
+        'Building Type': row.building_type ?? '-',
+        'Roof Type': row.roof_type ?? '-',
+        'Ceiling Type': row.ceiling_type ?? '-',
+        'Wall Type': row.wall_type ?? '-',
+        'Flooring Type': row.flooring_type ?? '-',
+        'Includes Professional Fee': row.includes_professional_fee ? 'Yes' : 'No',
+        'Includes Project Mgmt Fee': row.includes_project_mgmt_fee ? 'Yes' : 'No',
+        'Includes Piling Works': row.includes_piling_works ? 'Yes' : 'No',
+        'Includes Contractor Profit': row.includes_contractor_profit ? 'Yes' : 'No',
+        Remarks: row.remarks ?? '-',
+      }));
+
+      const headers = Object.keys(rows[0]);
+      const csv = [
+        headers.join(','),
+        ...rows.map((entry) =>
+          headers
+            .map((header) => {
+              const value = entry[header as keyof typeof entry];
+              const text = String(value ?? '');
+              if (text.includes(',') || text.includes('"') || text.includes('\n')) {
+                return `"${text.replace(/"/g, '""')}"`;
+              }
+              return text;
+            })
+            .join(',')
+        ),
+      ].join('\n');
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `building_cost_report_${new Date().toISOString().slice(0, 10)}.csv`;
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      toast.success('Report exported successfully');
+    } catch (exportError) {
+      toast.error(
+        exportError instanceof Error ? exportError.message : 'Failed to export report'
+      );
+    } finally {
+      setExportingWorkbook(false);
+    }
   };
 
   // Reusable Multi-Select Popover Component
@@ -381,6 +455,16 @@ export default function BuildingCostPage() {
               Table 1: Building Cost Analysis
             </p>
           </div>
+        </div>
+        <div className="flex items-center">
+          <Button
+            variant="outline"
+            onClick={handleExport}
+            disabled={filteredData.length === 0 || exportingWorkbook || buildingCostLoading}
+          >
+            <Download className="mr-2 h-4 w-4" />
+            {exportingWorkbook ? 'Exporting...' : 'Export Excel'}
+          </Button>
         </div>
       </div>
 

@@ -15,12 +15,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Search, RotateCcw } from 'lucide-react';
 import {
   useRcStore,
-  type State,
   type District,
-  type BuildingType,
-  type DevelopmentType,
-  type SoilType,
-  type TerrainType,
 } from '@/store/rc/rcStore';
 
 export interface FilterConfig {
@@ -38,7 +33,7 @@ export interface FilterConfig {
 
 interface TableFiltersProps {
   config: FilterConfig;
-  onSearch: (filters: Record<string, any>) => void;
+  onSearch: (filters: Record<string, string | number>) => void;
   onReset: () => void;
 }
 
@@ -57,8 +52,9 @@ export default function TableFilters({
     fetchDistrictsByState,
   } = useRcStore();
 
+  type FilterValue = string | number;
   const [districts, setDistricts] = useState<District[]>([]);
-  const [filters, setFilters] = useState<Record<string, any>>({});
+  const [filters, setFilters] = useState<Record<string, FilterValue>>({});
   const [loadingDistricts, setLoadingDistricts] = useState(false);
 
   // Get unique categories from building types
@@ -72,9 +68,10 @@ export default function TableFilters({
   // Fetch districts when state changes
   useEffect(() => {
     const loadDistricts = async () => {
-      if (filters.state_id) {
+      const stateId = filters.state_id;
+      if (typeof stateId === 'number') {
         setLoadingDistricts(true);
-        const districtData = await fetchDistrictsByState(filters.state_id);
+        const districtData = await fetchDistrictsByState(stateId);
         setDistricts(districtData);
         setLoadingDistricts(false);
       } else {
@@ -84,7 +81,10 @@ export default function TableFilters({
     loadDistricts();
   }, [filters.state_id, fetchDistrictsByState]);
 
-  const handleFilterChange = (key: string, value: any) => {
+  const handleFilterChange = (
+    key: string,
+    value: string | number | null | undefined
+  ) => {
     setFilters((prev) => {
       const newFilters = { ...prev };
       if (value === '' || value === null || value === undefined) {
@@ -239,7 +239,7 @@ export default function TableFilters({
                 Category
               </Label>
               <Select
-                value={filters.category || ''}
+                value={typeof filters.category === 'string' ? filters.category : ''}
                 onValueChange={(value) =>
                   handleFilterChange('category', value || null)
                 }

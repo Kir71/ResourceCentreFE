@@ -37,8 +37,6 @@ import { set } from 'date-fns';
 // import { useBranchStore } from '@/store/global/branches';
 
 const DialogPopupUser = () => {
-  const [newUserDialogOpen, setNewUserDialogOpen] = useState(false);
-
   const [statusMessageForm, setStatusMessageForm] = useState<boolean>(false);
   const [titleAlert, setTitleAlert] = useState<string>('');
   const [descriptionAlert, setDescriptionAlert] = useState<string>('');
@@ -156,11 +154,6 @@ const DialogPopupUser = () => {
     setIsActiveForm(true);
     setStatusMessageForm(false);
   };
-
-  useEffect(() => {
-    // console.log('newUserDialogOpen', newUserDialogOpen);
-    setNewUserDialogOpen(dialogPopupNewUserModal);
-  }, [newUserDialogOpen, dialogPopupNewUserModal]);
 
   useEffect(() => {
     getRolesList();

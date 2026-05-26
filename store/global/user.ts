@@ -35,6 +35,12 @@ interface Users {
   is_rv: string;
 }
 
+interface UserDetailsResponse {
+  data: {
+    user: Users;
+  };
+}
+
 // interface userDetails {
 //   sso_user_id: number;
 //   username: string;
@@ -64,9 +70,9 @@ interface AuthStore {
   getFnUserDetails: (id: number) => Promise<void>;
   //getFnUserSpecificID: (id: number) => Promise<ApiResponse<any>>;
   getFnUserList: () => Promise<void>;
-  putUpdateUserDetails: (a: object, id: number) => Promise<ApiResponse<any>>;
-  postNewUser: (a: object) => Promise<ApiResponse<any>>;
-  deleteUser: (id: number) => Promise<ApiResponse<any>>;
+  putUpdateUserDetails: (a: object, id: number) => Promise<ApiResponse<unknown>>;
+  postNewUser: (a: object) => Promise<ApiResponse<unknown>>;
+  deleteUser: (id: number) => Promise<ApiResponse<unknown>>;
   getJwtUserProfile: (token: string | null) => void;
 }
 
@@ -104,7 +110,7 @@ const useAuthStore = create<AuthStore>()(
       getFnUserDetails: async (id: number) => {
         const response = await getUserDetailsSpecificId(id);
         if (response.ok) {
-          const fullResponse = response.data as any;
+          const fullResponse = response.data as UserDetailsResponse;
           set(() => ({
             userDetails: fullResponse.data.user,
           }));

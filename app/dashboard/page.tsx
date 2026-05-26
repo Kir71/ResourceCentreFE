@@ -88,7 +88,7 @@ const DashboardPage = () => {
   }
 
   return (
-    <div className="p-4 max-w-7xl mx-auto">
+    <div className="p-4 max-w-full">
       {/* Welcome Header */}
       <div className="py-4 text-left mb-6">
         <h1 className="font-bold text-2xl">

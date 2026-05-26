@@ -17,7 +17,7 @@ import { useMemo, useState, useEffect } from 'react';
 interface MenuItem {
   title: string;
   href?: string;
-  icon: any;
+  icon: React.ElementType;
   children?: MenuItem[];
 }
 
@@ -55,11 +55,7 @@ const Menu = () => {
   const userDetails = useAuthStore((state) => state.userDetails);
   const [expandedMenus, setExpandedMenus] = useState<string[]>(['Building Cost']);
 
-  const allowedMenuItems = useMemo(() => {
-    return menuItems.filter((item) => {
-      return true;
-    });
-  }, [userDetails?.role]);
+  const allowedMenuItems = useMemo(() => menuItems, []);
 
   // Check if current path matches menu item or starts with it (for nested routes)
   const isActiveRoute = (href: string) => {
@@ -87,7 +83,7 @@ const Menu = () => {
         });
       }
     });
-  }, [pathName]);
+  }, [pathName, hasActiveChild]);
 
   const toggleMenu = (title: string) => {
     setExpandedMenus((prev) =>

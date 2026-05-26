@@ -20,12 +20,9 @@ import useAuthStore from '@/store/global/user';
 import { useSettingsTab } from '@/store/global/settingTab';
 import { toast } from 'sonner';
 import storage from '@/components/utils/storageUtils';
-import axios from 'axios';
+import { getAccessTokenByApp, getUserById } from '@/services/api/applications';
 import { mockNotifications, type Notification } from '@/data/notificationsData';
 import { Button } from '@/components/ui/button';
-
-const domain = process.env.NEXT_PUBLIC_APP_URL;
-const prodURLAuth = domain + '/sso/';
 
 const MODULE_COLOR_MAP: Record<string, { bg: string; ring: string; text: string }> = {
   HRIS:  { bg: '#7c3aed', ring: 'rgba(124,58,237,0.2)', text: '#7c3aed' },
@@ -41,6 +38,9 @@ interface AllowedModule {
   module_code: string;
   module_name: string;
 }
+interface HeaderProps {
+  title?: string;
+}
 
 function decodeJWT(token: string) {
   try {
@@ -52,47 +52,7 @@ function decodeJWT(token: string) {
   }
 }
 
-async function getAccessTokenByApp(
-  username: string,
-  app: string,
-  app_id: number,
-  sso_user_id: string
-) {
-  const SSOToken = storage.getItem('sso_token');
-  const axiosInstance = axios.create({
-    baseURL: prodURLAuth,
-    headers: {
-      Authorization: `Bearer ${SSOToken}`,
-      'Content-Type': 'application/json',
-    },
-  });
-  try {
-    const payload = { username, app, app_id, sso_user_id, ssoToken: SSOToken };
-    const response = await axiosInstance.post('access-token-by-app', payload);
-    return { status: 'ok', data: response.data };
-  } catch (error: any) {
-    return { status: 'error', errorMsg: error?.message || 'Unknown error' };
-  }
-}
-
-async function getUserById(sso_user_id: string | number) {
-  const SSOToken = storage.getItem('sso_token');
-  const axiosInstance = axios.create({
-    baseURL: prodURLAuth,
-    headers: {
-      Authorization: `Bearer ${SSOToken}`,
-      'Content-Type': 'application/json',
-    },
-  });
-  try {
-    const response = await axiosInstance.get(`user/${sso_user_id}`);
-    return { status: 'ok', data: response.data };
-  } catch (error: any) {
-    return { status: 'error', errorMsg: error?.message || 'Unknown error' };
-  }
-}
-
-export function Header() {
+export function Header({ title }: HeaderProps) {
   const { isCollapsed, toggle, toggleMobile } = useSidebarStore();
   const { isFullWidth, toggleFullWidth } = useLayoutStore();
   const { logout } = useAuthStore();
@@ -158,35 +118,55 @@ export function Header() {
     fetchModules();
   }, []);
 
+  // Handle module navigation
   const handleModuleClick = async (module: AllowedModule) => {
     if (appLinkBusy !== null) return;
+    const SSOToken = storage.getItem('sso_token') as string;
+    const decodedToken = decodeJWT(SSOToken);
+    const sso_user_id = decodedToken?.userId;
+    const sso_username = decodedToken?.username;
+
+    if (!sso_user_id || !sso_username) {
+      alert('Unable to authenticate. Please refresh and try again.');
+      return;
+    }
+
     setAppLinkBusy(module.module_id);
     try {
-      const SSOToken = storage.getItem('sso_token') as string;
-      const decoded = decodeJWT(SSOToken);
-      if (!decoded?.userId || !decoded?.username) {
-        alert('Unable to authenticate. Please refresh and try again.');
-        return;
-      }
       const result = await getAccessTokenByApp(
-        decoded.username,
+        sso_username,
         module.module_name,
         module.module_id,
-        decoded.userId
+        sso_user_id
       );
+
       if (result.status !== 'error') {
         const token = result.data.token;
-        const decodedAccess = decodeJWT(token);
-        const sessionId = decodedAccess?.sessionId;
+        const decodedAccessToken = decodeJWT(token);
+        const sessionId = decodedAccessToken?.sessionId;
         let url_link: string;
+
         switch (module.module_id) {
-          case 1: url_link = `${process.env.NEXT_PUBLIC_SSO_URL}${sessionId}`; break;
-          case 2: url_link = `${process.env.NEXT_PUBLIC_HRIS_URL}${sessionId}`; break;
-          case 3: url_link = `${process.env.NEXT_PUBLIC_TRAX_URL}${sessionId}`; break;
-          case 4: url_link = `${process.env.NEXT_PUBLIC_VINEX_URL}${sessionId}`; break;
-          case 5: url_link = `${process.env.NEXT_PUBLIC_RC_URL}${sessionId}`; break;
-          default: url_link = result.data.modulePath + '?token=' + token;
+          case 1: // SSO
+            url_link = `${process.env.NEXT_PUBLIC_SSO_URL}${sessionId}`;
+            break;
+          case 2: // HRIS
+            url_link = `${process.env.NEXT_PUBLIC_HRIS_URL}${sessionId}`;
+            break;
+          case 3: // TRAX
+            url_link = `${process.env.NEXT_PUBLIC_TRAX_URL}${sessionId}`;
+            break;
+          case 4: // VINEX
+            url_link = `${process.env.NEXT_PUBLIC_VINEX_URL}${sessionId}`;
+            break;
+          case 5: // RC
+            url_link = `${process.env.NEXT_PUBLIC_RC_URL}${sessionId}`;
+            break;
+          default:
+            url_link = result.data.modulePath + '?token=' + token;
         }
+
+        //console.log("Navigating to:", url_link);
         window.open(new URL(url_link).toString(), '_blank', 'noopener,noreferrer');
       } else {
         alert(`Failed to navigate to ${module.module_name}. Please contact System Administrator.`);
@@ -256,7 +236,7 @@ export function Header() {
         <Menu className="h-5 w-5" />
       </button>
 
-      {/* Application Quick Links — inline pill buttons */}
+      {/* Application Quick Links */}
       {!modulesLoading && allowedModules.length > 0 && (
         <div className="hidden sm:flex items-center gap-0.5 border-l border-[var(--color-border)] pl-3">
           <span className="mr-1.5 text-[10px] font-semibold uppercase tracking-widest text-slate-400 select-none">
@@ -279,7 +259,7 @@ export function Header() {
                 className={cn(
                   'group relative flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-all duration-150',
                   'border border-transparent hover:border-[var(--app-ring,#e2e8f0)]',
-                  'bg-slate-50 hover:bg-[color-mix(in_srgb,var(--app-bg,#64748b)_8%,white)]',
+                  'bg-[var(--color-surface-secondary)] hover:bg-[color-mix(in_srgb,var(--app-bg,#64748b)_8%,white)]',
                   'text-slate-500 hover:text-[var(--app-bg,#0f172a)]',
                   'disabled:opacity-40 disabled:cursor-not-allowed',
                   isLoading && 'opacity-70'
@@ -296,7 +276,7 @@ export function Header() {
                   </span>
                 )}
                 <span>{module.module_name}</span>
-                {/* Hover underline indicator */}
+                {/* Active dot indicator on hover */}
                 <span
                   className="absolute bottom-0.5 left-1/2 h-0.5 w-0 -translate-x-1/2 rounded-full transition-all duration-150 group-hover:w-4"
                   style={colors ? { backgroundColor: colors.bg } : undefined}

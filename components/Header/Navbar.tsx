@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import axios from 'axios';
+import type { AxiosError } from 'axios';
 import {
   Bell,
   BriefcaseBusiness,
@@ -82,10 +83,11 @@ export async function getAccessTokenByApp(
     const response = await axiosInstance.post(url, payload);
 
     return { status: 'ok', data: response.data };
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const axiosError = error as AxiosError;
     return {
       status: 'error',
-      errorMsg: error?.message || 'An unknown error occurred',
+      errorMsg: axiosError.message || 'An unknown error occurred',
     };
   }
 }
@@ -93,8 +95,6 @@ export async function getAccessTokenByApp(
 const Navbar = () => {
   const router = useRouter();
   const pathName = usePathname();
-  const [urlPath, setUrlPath] = useState('');
-  const [urlPrefix, setUrlPrefix] = useState('');
   const { logout } = useAuthStore();
   const getUserProfileInfo = useAuthStore((state) => state.userDetails);
   const setActiveTab = useSettingsTab((s) => s.setActiveTab);
@@ -154,12 +154,8 @@ const Navbar = () => {
     }
   };
 
-  useEffect(() => {
-    const prefix = pathName.split('/')[1];
-    const path = pathName.replace(`/${prefix}`, '') || '/';
-    setUrlPath(path);
-    setUrlPrefix(prefix);
-  }, [pathName, urlPrefix]);
+  const urlPrefix = pathName.split('/')[1] || '';
+  const urlPath = pathName.replace(`/${urlPrefix}`, '') || '/';
 
   const toggleSidebar = useMenuStore((state) => state.toggleSidebar);
 

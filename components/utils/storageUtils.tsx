@@ -4,7 +4,7 @@
 const isClient: boolean = typeof window !== 'undefined';
 
 interface StorageUtils {
-  setItem: (key: string, value: any) => boolean | null;
+  setItem: (key: string, value: unknown) => boolean | null;
   getItem: <T = string>(key: string, parseJSON?: boolean) => T | string | null;
   removeItem: (key: string) => boolean | undefined;
   clear: () => boolean | undefined;
@@ -12,14 +12,15 @@ interface StorageUtils {
 
 const storage: StorageUtils = {
   // Set item with error handling
-  setItem: (key: string, value: any): boolean | null => {
+  setItem: (key: string, value: unknown): boolean | null => {
       if (!isClient) return null;
       
       try {
           // Convert objects to strings if necessary
-          const valueToStore = typeof value === 'object' 
-              ? JSON.stringify(value) 
-              : value;
+          const valueToStore =
+              typeof value === 'object'
+                ? JSON.stringify(value)
+                : String(value);
               
           localStorage.setItem(key, valueToStore);
           return true;

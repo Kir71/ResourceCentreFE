@@ -139,6 +139,8 @@ export interface Pagination {
   totalPages: number;
 }
 
+export type RcFilters = Record<string, string | number | boolean | null>;
+
 interface RcStore {
   // Building Cost
   buildingCosts: BuildingCostRow[];
@@ -169,11 +171,11 @@ interface RcStore {
 
   // Actions
   fetchBuildingCosts: (page?: number, limit?: number) => Promise<void>;
-  searchBuildingCosts: (filters: Record<string, any>) => Promise<void>;
+  searchBuildingCosts: (filters: RcFilters) => Promise<void>;
   fetchEarthworksCosts: (page?: number, limit?: number) => Promise<void>;
-  searchEarthworksCosts: (filters: Record<string, any>) => Promise<void>;
+  searchEarthworksCosts: (filters: RcFilters) => Promise<void>;
   fetchInfrastructureCosts: (page?: number, limit?: number) => Promise<void>;
-  searchInfrastructureCosts: (filters: Record<string, any>) => Promise<void>;
+  searchInfrastructureCosts: (filters: RcFilters) => Promise<void>;
   fetchLookups: () => Promise<void>;
   fetchDistrictsByState: (stateId: number) => Promise<District[]>;
 }

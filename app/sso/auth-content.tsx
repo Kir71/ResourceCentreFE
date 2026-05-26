@@ -19,7 +19,7 @@ export default function AuthContent() {
   const userDetails = useAuthStore((state) => state.userDetails);
 
   // Helper function to handle routing based on role
-  const routeBasedOnRole = (role: string) => {
+  const routeBasedOnRole = () => {
     if (hasRouted) return;
 
     setHasRouted(true);
@@ -81,7 +81,7 @@ export default function AuthContent() {
               const currentUserDetails = useAuthStore.getState().userDetails;
 
               if (currentUserDetails?.role) {
-                routeBasedOnRole(currentUserDetails.role);
+                routeBasedOnRole();
               } else {
                 setError('Unable to determine user role');
               }
@@ -102,12 +102,6 @@ export default function AuthContent() {
 
     handleAuth();
   }, [searchParams, router, getJWTProfile, getFnUserDetails]);
-
-  useEffect(() => {
-    if (userDetails?.role && !isLoading && !hasRouted) {
-      routeBasedOnRole(userDetails.role);
-    }
-  }, [userDetails, router, isLoading, hasRouted]);
 
   if (error) {
     return (

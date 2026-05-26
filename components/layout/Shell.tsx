@@ -8,16 +8,18 @@ import { cn } from '@/lib/utils';
 
 interface ShellProps {
   children: React.ReactNode;
+  title?: string;
 }
 
-export function Shell({ children }: ShellProps) {
+export function Shell({ children, title }: ShellProps) {
   const { isCollapsed } = useSidebarStore();
   const { isFullWidth } = useLayoutStore();
 
   return (
     <div className="min-h-screen bg-[var(--color-surface-secondary)]">
       <Sidebar />
-      <Header />
+      <Header title={title} />
+
       <main
         className={cn(
           'pt-[56px] transition-all duration-200',
