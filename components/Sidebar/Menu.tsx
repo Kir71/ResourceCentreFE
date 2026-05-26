@@ -1,6 +1,5 @@
 'use client';
 
-import useAuthStore from '@/store/global/user';
 import {
   LayoutDashboard,
   Building2,
@@ -12,7 +11,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useMemo, useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 
 interface MenuItem {
   title: string;
@@ -52,29 +51,28 @@ const menuItems: MenuItem[] = [
 
 const Menu = () => {
   const pathName = usePathname();
-  const userDetails = useAuthStore((state) => state.userDetails);
   const [expandedMenus, setExpandedMenus] = useState<string[]>(['Building Cost']);
 
-  const allowedMenuItems = useMemo(() => menuItems, []);
-
   // Check if current path matches menu item or starts with it (for nested routes)
-  const isActiveRoute = (href: string) => {
+  const isActiveRoute = useCallback((href: string) => {
     if (href === '/dashboard') {
       return pathName === '/dashboard' || pathName === '/';
     }
     return pathName === href || pathName.startsWith(`${href}/`);
-  };
+  }, [pathName]);
 
   // Check if any child route is active
-  const hasActiveChild = (children?: MenuItem[]) => {
+  const hasActiveChild = useCallback((children?: MenuItem[]) => {
     if (!children) return false;
     return children.some((child) => child.href && isActiveRoute(child.href));
-  };
+  }, [isActiveRoute]);
 
   // Auto-expand menu if a child route is active
   useEffect(() => {
     menuItems.forEach((item) => {
-      if (item.children && hasActiveChild(item.children)) {
+      const itemHasActiveChild =
+        item.children?.some((child) => child.href && isActiveRoute(child.href)) ?? false;
+      if (itemHasActiveChild) {
         setExpandedMenus((prev) => {
           if (!prev.includes(item.title)) {
             return [...prev, item.title];
@@ -83,7 +81,7 @@ const Menu = () => {
         });
       }
     });
-  }, [pathName, hasActiveChild]);
+  }, [pathName, isActiveRoute]);
 
   const toggleMenu = (title: string) => {
     setExpandedMenus((prev) =>
@@ -101,7 +99,7 @@ const Menu = () => {
         <span className="hidden lg:block text-gray-500 font-medium my-2 px-4">
           Main Menu
         </span>
-        {allowedMenuItems.map((item, index) => {
+        {menuItems.map((item, index) => {
           const hasChildren = item.children && item.children.length > 0;
           const isExpanded = isMenuExpanded(item.title);
           const isParentActive = hasChildren && hasActiveChild(item.children);

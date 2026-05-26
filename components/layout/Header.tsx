@@ -72,6 +72,7 @@ export function Header({ title }: HeaderProps) {
   const notifRef = useRef<HTMLDivElement>(null);
 
   const urlPrefix = pathName.split('/')[1];
+  void title;
 
   const unreadCount = mockNotifications.filter(
     (n: Notification) => !readIds.has(n.id) && !n.read

@@ -1,24 +1,17 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import axios from 'axios';
 import type { AxiosError } from 'axios';
 import {
-  Bell,
-  BriefcaseBusiness,
   ChevronDown,
   LogOut,
   PanelLeft,
-  PlusIcon,
   Settings,
-  User,
   LayoutGrid,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -30,7 +23,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import useAuthStore from '@/store/global/user';
 import { toast } from 'sonner';
 import { useMenuStore } from '@/store/menu';
-import { useUtilsStore } from '@/store/global/utils';
 import { useSettingsTab } from '@/store/global/settingTab';
 import storage from '../utils/storageUtils';
 
@@ -74,7 +66,7 @@ export async function getAccessTokenByApp(
         app_id: app_id,
         sso_user_id: sso_user_id,
         ssoToken: SSOToken,
-      }).filter(([_, value]) => value !== undefined)
+      }).filter(([, value]) => value !== undefined)
     );
 
     //console.log('getAccessTokenByApp payload', payload);
@@ -98,10 +90,6 @@ const Navbar = () => {
   const { logout } = useAuthStore();
   const getUserProfileInfo = useAuthStore((state) => state.userDetails);
   const setActiveTab = useSettingsTab((s) => s.setActiveTab);
-
-  const setDialogFNNewUserPopup = useUtilsStore(
-    (state) => state.setFNewUserDialog
-  );
 
   const handleSSOHomepageClick = async () => {
     const SSOToken = storage.getItem('sso_token') as string;
@@ -149,7 +137,7 @@ const Navbar = () => {
       logout();
       toast.success('Successfully Logout. Redirecting...');
       window.location.href = process.env.NEXT_PUBLIC_SIGNOUT_URL || '/login';
-    } catch (error) {
+    } catch {
       toast.error('Uh oh! Something went wrong.');
     }
   };
